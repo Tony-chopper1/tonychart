@@ -227,8 +227,8 @@ class _MessageBubbleState extends State<MessageBubble> {
                                 c.incomingBubble.withValues(alpha: 0.36),
                               ]
                             : [
-                                Colors.white.withValues(alpha: 0.56),
-                                Colors.white.withValues(alpha: 0.36),
+                                const Color(0xFFEDF4F8).withValues(alpha: 0.48),
+                                const Color(0xFFDFECF2).withValues(alpha: 0.30),
                               ],
                       ),
                 borderRadius: radius,

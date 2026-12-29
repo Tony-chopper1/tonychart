@@ -1,25 +1,72 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:tonychart/ui/core/app_theme.dart';
 
-/// Vivid layered atmospheric orbs behind frosted glass so refraction shines through.
-class LiquidBackdrop extends StatelessWidget {
+/// Atmospheric backdrop:
+/// - Dark mode: UNTOUCHED pure OLED black with smoky-silver mist orbs.
+/// - Light mode: eye-friendly muted sea-mist + gentle animated liquid water ripples.
+class LiquidBackdrop extends StatefulWidget {
   const LiquidBackdrop({super.key, required this.child});
 
   final Widget child;
 
   @override
+  State<LiquidBackdrop> createState() => _LiquidBackdropState();
+}
+
+class _LiquidBackdropState extends State<LiquidBackdrop>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 18),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
-    return CustomPaint(
-      painter: _OrbBackdropPainter(
-        isDark: c.isDark,
-        baseA: c.backdropA,
-        baseB: c.backdropB,
-        baseC: c.backdropC,
-      ),
-      child: child,
+    if (c.isDark) {
+      // Keep dark mode EXACTLY as perfected
+      return CustomPaint(
+        painter: _OrbBackdropPainter(
+          isDark: true,
+          baseA: c.backdropA,
+          baseB: c.backdropB,
+          baseC: c.backdropC,
+          phase: 0,
+        ),
+        child: widget.child,
+      );
+    }
+
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return CustomPaint(
+          painter: _OrbBackdropPainter(
+            isDark: false,
+            baseA: c.backdropA,
+            baseB: c.backdropB,
+            baseC: c.backdropC,
+            phase: _controller.value * 2 * math.pi,
+          ),
+          child: child,
+        );
+      },
+      child: widget.child,
     );
   }
 }
@@ -30,12 +77,14 @@ class _OrbBackdropPainter extends CustomPainter {
     required this.baseA,
     required this.baseB,
     required this.baseC,
+    required this.phase,
   });
 
   final bool isDark;
   final Color baseA;
   final Color baseB;
   final Color baseC;
+  final double phase;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -68,19 +117,58 @@ class _OrbBackdropPainter extends CustomPainter {
     }
 
     if (isDark) {
-      // Pure OLED black base with soft luminous smoky-silver mist orbs
-      // so the transparent frosted blur effect visibly glows through panels
+      // Pure OLED black base with soft luminous smoky-silver mist orbs (UNCHANGED)
       drawOrb(const Alignment(-0.82, -0.78), 0.72, const Color(0xFF3E424D), 0.42);
       drawOrb(const Alignment(0.12, -0.68), 0.62, const Color(0xFF2D313A), 0.34);
       drawOrb(const Alignment(-0.48, 0.86), 0.68, const Color(0xFF353842), 0.32);
       drawOrb(const Alignment(0.76, 0.72), 0.72, const Color(0xFF454854), 0.36);
       drawOrb(const Alignment(0.88, -0.22), 0.50, const Color(0xFF333640), 0.30);
     } else {
-      drawOrb(const Alignment(-0.88, -0.82), 0.82, const Color(0xFF9BA8F8), 0.72);
-      drawOrb(const Alignment(0.05, -0.68), 0.70, const Color(0xFF8FD3F4), 0.62);
-      drawOrb(const Alignment(-0.62, 0.82), 0.75, const Color(0xFF8EE5C9), 0.55);
-      drawOrb(const Alignment(0.72, 0.78), 0.82, const Color(0xFFFFBFA4), 0.72);
-      drawOrb(const Alignment(0.92, -0.22), 0.58, const Color(0xFFD7B7FF), 0.55);
+      // Calm, eye-friendly muted water pools drifting gently behind crystal glass
+      final dx1 = math.sin(phase) * 0.14;
+      final dy1 = math.cos(phase * 0.8) * 0.10;
+      final dx2 = math.cos(phase * 0.9) * 0.16;
+      final dy2 = math.sin(phase * 0.7) * 0.12;
+
+      drawOrb(Alignment(-0.78 + dx1, -0.72 + dy1), 0.85, const Color(0xFF7DA3C4), 0.55);
+      drawOrb(Alignment(0.15 + dx2, -0.58 - dy1), 0.75, const Color(0xFF78B4C4), 0.48);
+      drawOrb(Alignment(-0.55 - dx2, 0.78 + dy2), 0.80, const Color(0xFF7FB8A6), 0.46);
+      drawOrb(Alignment(0.72 + dx1, 0.74 - dy2), 0.82, const Color(0xFFD6B3A4), 0.44);
+      drawOrb(Alignment(0.88 - dx1, -0.18 + dy1), 0.62, const Color(0xFF9EA8CE), 0.42);
+
+      // Gentle translucent water-wave bands & soft caustic ripple rings
+      for (var w = 0; w < 3; w++) {
+        final wavePath = Path();
+        final baseY = size.height * (0.28 + w * 0.25);
+        final amp = 22.0 + w * 6;
+        wavePath.moveTo(0, size.height);
+        for (double x = 0; x <= size.width; x += 28) {
+          final y = baseY +
+              math.sin((x / size.width) * 2 * math.pi + phase + w * 1.6) * amp +
+              math.cos((x / size.width) * 3 * math.pi - phase * 0.8 + w) * 8;
+          wavePath.lineTo(x, y);
+        }
+        wavePath.lineTo(size.width, size.height);
+        wavePath.close();
+        canvas.drawPath(
+          wavePath,
+          Paint()
+            ..color = Colors.white.withValues(alpha: 0.085 - w * 0.018),
+        );
+      }
+
+      // Soft expanding water ripple rings
+      final ripplePaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6;
+      for (var i = 0; i < 3; i++) {
+        final t = ((phase / (2 * math.pi)) + i / 3.0) % 1.0;
+        final cx = size.width * (0.25 + i * 0.27);
+        final cy = size.height * (0.35 + (i.isOdd ? 0.28 : 0.02));
+        final radius = 30.0 + t * (size.shortestSide * 0.45);
+        ripplePaint.color = Colors.white.withValues(alpha: (1.0 - t) * 0.22);
+        canvas.drawCircle(Offset(cx, cy), radius, ripplePaint);
+      }
     }
   }
 
@@ -89,7 +177,8 @@ class _OrbBackdropPainter extends CustomPainter {
       oldDelegate.isDark != isDark ||
       oldDelegate.baseA != baseA ||
       oldDelegate.baseB != baseB ||
-      oldDelegate.baseC != baseC;
+      oldDelegate.baseC != baseC ||
+      (!isDark && oldDelegate.phase != phase);
 }
 
 /// Detached rounded liquid-glass panel with real BackdropFilter blur,
@@ -127,7 +216,10 @@ class GlassPanel extends StatelessWidget {
       child: ClipRRect(
         borderRadius: br,
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+          filter: ImageFilter.blur(
+            sigmaX: c.isDark ? blurSigma : 20,
+            sigmaY: c.isDark ? blurSigma : 20,
+          ),
           child: Stack(
             children: [
               Positioned.fill(
@@ -143,22 +235,24 @@ class GlassPanel extends StatelessWidget {
                               c.panelBg.withValues(alpha: 0.26),
                             ]
                           : [
-                              Colors.white.withValues(alpha: 0.44),
-                              Colors.white.withValues(alpha: 0.24),
+                              const Color(0xFFEDF4F8).withValues(alpha: 0.34),
+                              const Color(0xFFE3EEF4).withValues(alpha: 0.16),
                             ],
                     ),
                     border: Border.all(
                       color: c.isDark
                           ? Colors.white.withValues(alpha: 0.10)
-                          : Colors.white.withValues(alpha: 0.48),
+                          : Colors.white.withValues(alpha: 0.36),
                       width: 1.0,
                     ),
                   ),
                 ),
               ),
-              const Positioned.fill(
-                child: IgnorePointer(child: _MatteGrainOverlay()),
-              ),
+              // Matte bead-blasted grain ONLY on Dark Mode; Light Mode is crystal-clear liquid water glass
+              if (c.isDark)
+                const Positioned.fill(
+                  child: IgnorePointer(child: _MatteGrainOverlay()),
+                ),
               Padding(
                 padding: padding ?? EdgeInsets.zero,
                 child: child,

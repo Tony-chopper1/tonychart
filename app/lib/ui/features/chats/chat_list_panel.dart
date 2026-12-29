@@ -430,8 +430,8 @@ class _FloatingChatCardState extends State<_FloatingChatCard> {
                           (_hovered ? c.hover : c.cardBg).withValues(alpha: 0.36),
                         ]
                       : [
-                          Colors.white.withValues(alpha: _hovered ? 0.68 : 0.48),
-                          Colors.white.withValues(alpha: _hovered ? 0.50 : 0.30),
+                          const Color(0xFFEEF4F8).withValues(alpha: _hovered ? 0.56 : 0.36),
+                          const Color(0xFFE1ECF2).withValues(alpha: _hovered ? 0.40 : 0.22),
                         ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,

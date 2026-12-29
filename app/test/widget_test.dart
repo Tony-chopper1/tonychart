@@ -33,7 +33,7 @@ void main() {
 
     expect(find.text('Tonychart'), findsOneWidget);
     await tester.tap(find.text('Maya Lin'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Share'), findsOneWidget);
   });
@@ -52,7 +52,7 @@ void main() {
       'Hello glass world',
     );
     await tester.tap(find.byTooltip('Send message'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Hello glass world'), findsNWidgets(2));
   });
@@ -70,7 +70,7 @@ void main() {
       find.widgetWithText(TextField, 'Search chats, @handles…'),
       '/vault',
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Enter your passcode'), findsOneWidget);
   });
@@ -99,10 +99,10 @@ void main() {
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
     await tester.tap(find.byTooltip('Time-based share'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
 
     await tester.tap(find.text('Generate Link'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.textContaining('https://tonychart.app/s/'), findsOneWidget);
   });
