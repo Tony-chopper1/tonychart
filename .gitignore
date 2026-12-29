@@ -27,3 +27,8 @@ app/**/GeneratedPluginRegistrant.*
 server/target/
 crypto_core/target/
 Cargo.lock
+
+# Local dev SQLite databases
+*.db
+*.db-wal
+*.db-shm
