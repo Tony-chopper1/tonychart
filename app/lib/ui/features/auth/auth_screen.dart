@@ -131,18 +131,12 @@ class _AuthScreenState extends State<AuthScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 58,
-                    height: 58,
-                    decoration: BoxDecoration(
-                      color: c.accent,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.send_rounded,
-                      color: Colors.white,
-                      size: 28,
-                    ),
+                  Image.asset(
+                    'assets/logo.png',
+                    width: 82,
+                    height: 82,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.medium,
                   ),
                   const SizedBox(height: 12),
                   Text(
