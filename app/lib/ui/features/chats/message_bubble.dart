@@ -214,8 +214,8 @@ class _MessageBubbleState extends State<MessageBubble> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          c.outgoingStart.withValues(alpha: 0.90),
-                          c.outgoingEnd.withValues(alpha: 0.94),
+                          c.outgoingStart.withValues(alpha: 0.80),
+                          c.outgoingEnd.withValues(alpha: 0.88),
                         ],
                       )
                     : LinearGradient(
@@ -223,12 +223,12 @@ class _MessageBubbleState extends State<MessageBubble> {
                         end: Alignment.bottomRight,
                         colors: c.isDark
                             ? [
-                                c.incomingBubble.withValues(alpha: 0.72),
-                                c.incomingBubble.withValues(alpha: 0.50),
+                                c.incomingBubble.withValues(alpha: 0.54),
+                                c.incomingBubble.withValues(alpha: 0.36),
                               ]
                             : [
-                                Colors.white.withValues(alpha: 0.78),
-                                Colors.white.withValues(alpha: 0.52),
+                                Colors.white.withValues(alpha: 0.56),
+                                Colors.white.withValues(alpha: 0.36),
                               ],
                       ),
                 borderRadius: radius,

@@ -426,12 +426,12 @@ class _FloatingChatCardState extends State<_FloatingChatCard> {
               : LinearGradient(
                   colors: c.isDark
                       ? [
-                          (_hovered ? c.hover : c.cardBg).withValues(alpha: 0.72),
-                          (_hovered ? c.hover : c.cardBg).withValues(alpha: 0.48),
+                          (_hovered ? c.hover : c.cardBg).withValues(alpha: 0.56),
+                          (_hovered ? c.hover : c.cardBg).withValues(alpha: 0.36),
                         ]
                       : [
-                          Colors.white.withValues(alpha: _hovered ? 0.86 : 0.68),
-                          Colors.white.withValues(alpha: _hovered ? 0.70 : 0.44),
+                          Colors.white.withValues(alpha: _hovered ? 0.68 : 0.48),
+                          Colors.white.withValues(alpha: _hovered ? 0.50 : 0.30),
                         ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
