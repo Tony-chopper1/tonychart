@@ -4,9 +4,10 @@ import 'package:tonychart/ui/core/app_view_model.dart';
 import 'package:tonychart/ui/core/shared_widgets.dart';
 
 class BotsScreen extends StatefulWidget {
-  const BotsScreen({super.key, required this.viewModel});
+  const BotsScreen({super.key, required this.viewModel, this.onBack});
 
   final AppViewModel viewModel;
+  final VoidCallback? onBack;
 
   @override
   State<BotsScreen> createState() => _BotsScreenState();
@@ -27,86 +28,118 @@ class _BotsScreenState extends State<BotsScreen> {
   }
 
   void _openCreateDialog() {
+    final c = TonyColors.of(context);
     showDialog<void>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Row(
-            children: [
-              Icon(Icons.smart_toy_rounded, color: AppPalette.primary),
-              SizedBox(width: 8),
-              Text('Create E2EE Bot'),
-            ],
-          ),
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: _nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Bot display name',
-                    hintText: 'My Helper Bot',
+        builder: (context, setDialogState) => Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'New Bot',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _handleController,
-                  decoration: const InputDecoration(
-                    labelText: 'Username',
-                    prefixText: '@',
-                    hintText: 'my_helper_bot',
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _nameController,
+                    decoration: InputDecoration(
+                      hintText: 'Display name',
+                      filled: true,
+                      fillColor: c.inputFill,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _descController,
-                  decoration: const InputDecoration(
-                    labelText: 'Description',
-                    hintText: 'What does this bot do?',
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _handleController,
+                    decoration: InputDecoration(
+                      hintText: 'username_bot',
+                      prefixText: '@',
+                      filled: true,
+                      fillColor: c.inputFill,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Privacy mode (recommended)'),
-                  subtitle: const Text(
-                    'Only receives /commands & @mentions in groups.',
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _descController,
+                    decoration: InputDecoration(
+                      hintText: 'Short description',
+                      filled: true,
+                      fillColor: c.inputFill,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
                   ),
-                  value: _privacyMode,
-                  onChanged: (v) => setDialogState(() => _privacyMode = v),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Privacy mode'),
+                    subtitle: Text(
+                      'Only reads /commands & @mentions in groups.',
+                      style: TextStyle(fontSize: 12, color: c.textSubtle),
+                    ),
+                    value: _privacyMode,
+                    onChanged: (v) => setDialogState(() => _privacyMode = v),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: c.accent,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () {
+                          if (_nameController.text.trim().isEmpty ||
+                              _handleController.text.trim().isEmpty) {
+                            return;
+                          }
+                          widget.viewModel.createBot(
+                            displayName: _nameController.text.trim(),
+                            username: _handleController.text.trim(),
+                            description: _descController.text.trim().isEmpty
+                                ? 'Custom E2EE bot'
+                                : _descController.text.trim(),
+                            privacyModeEnabled: _privacyMode,
+                          );
+                          _nameController.clear();
+                          _handleController.clear();
+                          _descController.clear();
+                          Navigator.pop(context);
+                        },
+                        child: const Text('Create'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (_nameController.text.trim().isEmpty ||
-                    _handleController.text.trim().isEmpty) {
-                  return;
-                }
-                widget.viewModel.createBot(
-                  displayName: _nameController.text.trim(),
-                  username: _handleController.text.trim(),
-                  description: _descController.text.trim().isEmpty
-                      ? 'Custom E2EE bot'
-                      : _descController.text.trim(),
-                  privacyModeEnabled: _privacyMode,
-                );
-                _nameController.clear();
-                _handleController.clear();
-                _descController.clear();
-                Navigator.pop(context);
-              },
-              child: const Text('Mint Bot'),
-            ),
-          ],
         ),
       ),
     );
@@ -114,108 +147,95 @@ class _BotsScreenState extends State<BotsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
     final bots = widget.viewModel.bots;
-    final colors = ChatBubbleColors.of(context);
 
     return Scaffold(
+      backgroundColor: c.surfaceSheet,
       appBar: AppBar(
-        title: const Text('Bots & @BotFather'),
+        backgroundColor: c.header,
+        leading: widget.onBack != null
+            ? IconButton(
+                icon: Icon(Icons.arrow_back_rounded, color: c.textSubtle),
+                onPressed: widget.onBack,
+              )
+            : null,
+        title: const Text('My Bots'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: FilledButton.icon(
+            child: TextButton.icon(
               onPressed: _openCreateDialog,
-              icon: const Icon(Icons.add_rounded, size: 18),
+              icon: const Icon(Icons.add_rounded, size: 19),
               label: const Text('New Bot'),
             ),
           ),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: c.hairline),
+        ),
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
+          constraints: const BoxConstraints(maxWidth: 680),
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      const CircleAvatar(
-                        backgroundColor: Color(0xFF00A884),
-                        child: Icon(Icons.smart_toy_rounded, color: Colors.white),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'E2EE Bot Platform (Phase 4 API preview)',
-                              style: TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                            Text(
-                              'Each bot holds its own identity keypair for encrypted DMs and webhooks / WebSocket long-polling.',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: colors.subtleText,
-                              ),
-                            ),
-                          ],
+              Container(
+                decoration: BoxDecoration(
+                  color: c.sidebar,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < bots.length; i++) ...[
+                      if (i > 0)
+                        Divider(height: 1, indent: 68, color: c.hairline),
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        leading: const SettingIconBadge(
+                          icon: Icons.smart_toy_rounded,
+                          color: AppPalette.teal,
+                          size: 40,
+                        ),
+                        title: Text(
+                          bots[i].displayName,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${bots[i].username} · ${bots[i].description}\n${bots[i].tokenPreview}',
+                          style: TextStyle(fontSize: 12.5, color: c.textSubtle),
+                        ),
+                        isThreeLine: true,
+                        trailing: Icon(
+                          bots[i].privacyModeEnabled
+                              ? Icons.verified_user_outlined
+                              : Icons.public_rounded,
+                          size: 18,
+                          color: bots[i].privacyModeEnabled
+                              ? AppPalette.green
+                              : AppPalette.amber,
                         ),
                       ),
                     ],
-                  ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 14),
-              for (final bot in bots)
-                Card(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.all(14),
-                    leading: const CircleAvatar(
-                      backgroundColor: AppPalette.primary,
-                      child: Icon(Icons.memory_rounded, color: Colors.white),
-                    ),
-                    title: Row(
-                      children: [
-                        Text(
-                          bot.displayName,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(width: 8),
-                        StatusPill(
-                          label: bot.privacyModeEnabled
-                              ? 'Privacy ON'
-                              : 'Full Access',
-                          icon: Icons.verified_user_outlined,
-                          color: bot.privacyModeEnabled
-                              ? AppPalette.encrypted
-                              : AppPalette.warning,
-                        ),
-                      ],
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('${bot.username} · ${bot.description}'),
-                          const SizedBox(height: 6),
-                          SelectableText(
-                            'Token: ${bot.tokenPreview} · Commands: ${bot.commands.join(', ')}',
-                            style: const TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  'Bots hold their own E2EE identity keypair and communicate via webhooks or WebSocket long-polling (Phase 4).',
+                  style: TextStyle(fontSize: 12.5, color: c.textSubtle),
                 ),
+              ),
             ],
           ),
         ),

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:tonychart/ui/core/app_theme.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
-import 'package:tonychart/ui/core/shared_widgets.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.viewModel});
@@ -26,154 +25,145 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = ChatBubbleColors.of(context);
+    final c = TonyColors.of(context);
 
     return Scaffold(
+      backgroundColor: c.surfaceSheet,
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.shield_rounded,
-                      size: 46,
-                      color: AppPalette.primary,
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Container(
+              padding: const EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                color: c.sidebar,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 62,
+                    height: 62,
+                    decoration: BoxDecoration(
+                      color: c.accent,
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(height: 10),
+                    child: const Icon(
+                      Icons.send_rounded,
+                      color: Colors.white,
+                      size: 30,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Sign in to tonychart',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Private E2EE messaging without a phone number.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: c.textSubtle),
+                  ),
+                  const SizedBox(height: 20),
+                  if (_showQrMode) ...[
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: QrImageView(
+                        data:
+                            'tonychart://pair?pk=ephemeral_${DateTime.now().minute}',
+                        size: 196,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     Text(
-                      'tonychart',
-                      style:
-                          Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                              ),
+                      'Scan from tonychart on iOS or Android.',
+                      style: TextStyle(fontSize: 13, color: c.textSubtle),
                     ),
-                    const SizedBox(height: 6),
-                    const StatusPill(
-                      label: 'No phone number · End-to-End Encrypted',
-                      icon: Icons.lock_rounded,
-                      color: AppPalette.encrypted,
-                    ),
-                    const SizedBox(height: 18),
-                    SegmentedButton<bool>(
-                      segments: const [
-                        ButtonSegment(
-                          value: false,
-                          label: Text('Username & Key'),
-                          icon: Icon(Icons.key_rounded, size: 16),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: c.accent,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                        ButtonSegment(
-                          value: true,
-                          label: Text('Desktop QR'),
-                          icon: Icon(Icons.qr_code_2_rounded, size: 16),
-                        ),
-                      ],
-                      selected: {_showQrMode},
-                      onSelectionChanged: (s) =>
-                          setState(() => _showQrMode = s.first),
-                    ),
-                    const SizedBox(height: 20),
-                    if (_showQrMode) ...[
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: QrImageView(
-                          data:
-                              'tonychart://pair?pk=demo_x25519_ephemeral_${DateTime.now().minute}',
-                          size: 190,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Open tonychart on iOS or Android → Settings → Link Desktop Device to scan.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 13, color: colors.subtleText),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton.icon(
                         onPressed: () =>
                             widget.viewModel.signIn(_usernameController.text),
-                        icon: const Icon(Icons.check_circle_outline_rounded),
-                        label: const Text('Simulate QR Approval (Phase 1)'),
+                        child: const Text('Simulate QR Approval'),
                       ),
-                    ] else ...[
-                      TextField(
-                        controller: _usernameController,
-                        decoration: const InputDecoration(
-                          labelText: 'Username',
-                          prefixText: '@',
-                          prefixIcon: Icon(Icons.alternate_email_rounded),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () => setState(() => _showQrMode = false),
+                      child: const Text('Sign in with username instead'),
+                    ),
+                  ] else ...[
+                    TextField(
+                      controller: _usernameController,
+                      decoration: InputDecoration(
+                        hintText: 'Username',
+                        prefixText: '@',
+                        filled: true,
+                        fillColor: c.inputFill,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      const TextField(
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          labelText: 'Password / Passkey',
-                          prefixIcon: Icon(Icons.password_rounded),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      obscureText: true,
+                      decoration: InputDecoration(
+                        hintText: 'Password / Passkey',
+                        filled: true,
+                        fillColor: c.inputFill,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceAlt,
-                          borderRadius: BorderRadius.circular(10),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: c.accent,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Text(
-                                  '12-Word Recovery Key (mock)',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                const Spacer(),
-                                IconButton(
-                                  tooltip: 'Regenerate',
-                                  onPressed: () {
-                                    widget.viewModel.regenerateRecoveryPhrase();
-                                    setState(() {});
-                                  },
-                                  icon: const Icon(Icons.refresh_rounded, size: 16),
-                                ),
-                              ],
-                            ),
-                            SelectableText(
-                              widget.viewModel.recoveryPhrase,
-                              style: const TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 11.5,
-                              ),
-                            ),
-                          ],
-                        ),
+                        onPressed: () =>
+                            widget.viewModel.signIn(_usernameController.text),
+                        child: const Text('Next'),
                       ),
-                      const SizedBox(height: 18),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          onPressed: () =>
-                              widget.viewModel.signIn(_usernameController.text),
-                          child: const Text('Continue to tonychart'),
-                        ),
-                      ),
-                    ],
+                    ),
+                    const SizedBox(height: 10),
+                    TextButton.icon(
+                      onPressed: () => setState(() => _showQrMode = true),
+                      icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                      label: const Text('Log in by QR Code'),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
           ),
