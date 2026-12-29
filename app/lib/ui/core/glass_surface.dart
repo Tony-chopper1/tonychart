@@ -406,94 +406,94 @@ class _ChatTopWavePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0) return;
 
-    final maxBand = (size.height * 0.25).clamp(112.0, 174.0);
+    final maxBand = (size.height * 0.14).clamp(62.0, 92.0);
 
     final layers = isDark
         ? const [
             _WaveLayerSpec(
               depthFactor: 1.0,
-              amp1: 28.0,
-              amp2: 11.0,
-              freq1: 2.2,
-              freq2: 3.6,
+              amp1: 11.0,
+              amp2: 4.5,
+              freq1: 2.0,
+              freq2: 3.2,
               speed: 1.0,
               phaseOffset: 0.9,
-              topColor: Color(0x5228559A), // deep sapphire ~0.32
-              bottomColor: Color(0x141B3B6E), // ~0.08
-              rimAlpha: 0.14,
-              rimWidth: 1.05,
+              topColor: Color(0x14FFFFFF), // plain subtle mist ~0.08
+              bottomColor: Color(0x00FFFFFF),
+              rimAlpha: 0.045,
+              rimWidth: 0.8,
             ),
             _WaveLayerSpec(
               depthFactor: 0.72,
-              amp1: 24.0,
-              amp2: 9.0,
-              freq1: 2.5,
-              freq2: 4.0,
+              amp1: 9.0,
+              amp2: 3.5,
+              freq1: 2.3,
+              freq2: 3.6,
               speed: -0.9,
               phaseOffset: 2.6,
-              topColor: Color(0x451F6A78), // ocean teal ~0.27
-              bottomColor: Color(0x10154A54), // ~0.06
-              rimAlpha: 0.17,
-              rimWidth: 1.15,
+              topColor: Color(0x0FFFFFFF), // ~0.06
+              bottomColor: Color(0x00FFFFFF),
+              rimAlpha: 0.055,
+              rimWidth: 0.8,
             ),
             _WaveLayerSpec(
-              depthFactor: 0.45,
-              amp1: 18.0,
-              amp2: 7.5,
-              freq1: 2.0,
-              freq2: 3.2,
+              depthFactor: 0.46,
+              amp1: 7.0,
+              amp2: 3.0,
+              freq1: 1.8,
+              freq2: 2.9,
               speed: 0.75,
               phaseOffset: 4.7,
-              topColor: Color(0x308EB8F0), // smoky frost blue-white ~0.19
-              bottomColor: Color(0x0AA8C7F0), // ~0.04
-              rimAlpha: 0.20,
-              rimWidth: 1.15,
+              topColor: Color(0x0AFFFFFF), // ~0.04
+              bottomColor: Color(0x00FFFFFF),
+              rimAlpha: 0.065,
+              rimWidth: 0.8,
             ),
           ]
         : const [
             _WaveLayerSpec(
               depthFactor: 1.0,
-              amp1: 28.0,
-              amp2: 11.0,
-              freq1: 2.2,
-              freq2: 3.6,
+              amp1: 11.0,
+              amp2: 4.5,
+              freq1: 2.0,
+              freq2: 3.2,
               speed: 1.0,
               phaseOffset: 0.9,
-              topColor: Color(0x4A6FA0C8), // slate sea-mist ~0.29
-              bottomColor: Color(0x146FA0C8), // ~0.08
-              rimAlpha: 0.44,
-              rimWidth: 1.15,
+              topColor: Color(0x246FA0C8), // subtle sea-mist ~0.14
+              bottomColor: Color(0x006FA0C8),
+              rimAlpha: 0.22,
+              rimWidth: 0.9,
             ),
             _WaveLayerSpec(
               depthFactor: 0.72,
-              amp1: 24.0,
-              amp2: 9.0,
-              freq1: 2.5,
-              freq2: 4.0,
+              amp1: 9.0,
+              amp2: 3.5,
+              freq1: 2.3,
+              freq2: 3.6,
               speed: -0.9,
               phaseOffset: 2.6,
-              topColor: Color(0x407BC0B8), // soft aqua-sage ~0.25
-              bottomColor: Color(0x127BC0B8), // ~0.07
-              rimAlpha: 0.54,
-              rimWidth: 1.25,
+              topColor: Color(0x1E7BC0B8), // soft aqua ~0.12
+              bottomColor: Color(0x007BC0B8),
+              rimAlpha: 0.26,
+              rimWidth: 0.9,
             ),
             _WaveLayerSpec(
-              depthFactor: 0.45,
-              amp1: 18.0,
-              amp2: 7.5,
-              freq1: 2.0,
-              freq2: 3.2,
+              depthFactor: 0.46,
+              amp1: 7.0,
+              amp2: 3.0,
+              freq1: 1.8,
+              freq2: 2.9,
               speed: 0.75,
               phaseOffset: 4.7,
-              topColor: Color(0x75FFFFFF), // crystal white ~0.46
-              bottomColor: Color(0x1CFFFFFF), // ~0.11
-              rimAlpha: 0.68,
-              rimWidth: 1.3,
+              topColor: Color(0x36FFFFFF), // soft white ~0.21
+              bottomColor: Color(0x00FFFFFF),
+              rimAlpha: 0.34,
+              rimWidth: 1.0,
             ),
           ];
 
     for (final layer in layers) {
-      final baseY = maxBand * layer.depthFactor * 0.78;
+      final baseY = maxBand * layer.depthFactor * 0.82;
       final fillPath = Path()..moveTo(0, 0);
       final crestPath = Path();
 
@@ -518,7 +518,7 @@ class _ChatTopWavePainter extends CustomPainter {
         ..lineTo(size.width, 0)
         ..close();
 
-      final gradRect = Rect.fromLTWH(0, 0, size.width, maxBand + 28);
+      final gradRect = Rect.fromLTWH(0, 0, size.width, maxBand + 18);
       canvas.drawPath(
         fillPath,
         Paint()
