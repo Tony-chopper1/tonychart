@@ -205,6 +205,37 @@ void main() {
     );
   });
 
+  testWidgets('Media section displays Images, MP4, MP3, and Links categories',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final vm = _signedInVm();
+    await tester.pumpWidget(TonyChartApp(viewModel: vm));
+
+    await tester.tap(find.text('Media'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Images'), findsOneWidget);
+    expect(find.text('MP4'), findsOneWidget);
+    expect(find.text('MP3'), findsOneWidget);
+    expect(find.text('Links'), findsOneWidget);
+    expect(find.text('glass_ui_mock.png'), findsOneWidget);
+
+    await tester.tap(find.text('MP4'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('liquid_tab_demo.mp4'), findsOneWidget);
+
+    await tester.tap(find.text('MP3'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('voice_note_crypto.mp3'), findsOneWidget);
+
+    await tester.tap(find.text('Links'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('TonyChart GitHub Repository'), findsOneWidget);
+  });
+
   test('Dark theme is enabled by default', () {
     final vm = AppViewModel();
     expect(vm.themeMode, ThemeMode.dark);

@@ -8,6 +8,8 @@ enum MessageStatus { sending, sent, delivered, read, scheduled }
 
 enum ShareMode { liveInvite, readOnlySnapshot, disappearingTimer }
 
+enum MediaCategory { images, mp4, mp3, links }
+
 enum VaultState { locked, realUnlocked, decoyUnlocked }
 
 @immutable
@@ -174,6 +176,35 @@ class LinkedDevice {
   final String platform;
   final String lastActive;
   final bool isCurrent;
+}
+
+@immutable
+class MediaItem {
+  const MediaItem({
+    required this.id,
+    required this.chatId,
+    required this.chatTitle,
+    required this.senderName,
+    required this.category,
+    required this.title,
+    required this.meta,
+    required this.timestamp,
+    required this.accentColor,
+    this.url,
+    this.duration,
+  });
+
+  final String id;
+  final String chatId;
+  final String chatTitle;
+  final String senderName;
+  final MediaCategory category;
+  final String title;
+  final String meta;
+  final DateTime timestamp;
+  final Color accentColor;
+  final String? url;
+  final String? duration;
 }
 
 @immutable

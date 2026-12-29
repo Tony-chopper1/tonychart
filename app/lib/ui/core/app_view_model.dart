@@ -5,7 +5,7 @@ import 'package:tonychart/data/repositories/chat_repository.dart';
 import 'package:tonychart/data/services/api_client.dart';
 import 'package:tonychart/domain/models/models.dart';
 
-enum AppSection { chats, qrLink, vault, settings }
+enum AppSection { chats, media, qrLink, vault, settings }
 
 /// Root ViewModel driving navigation, auth, theme, chats, and vault state.
 class AppViewModel extends ChangeNotifier {
@@ -132,6 +132,8 @@ class AppViewModel extends ChangeNotifier {
   List<ChatMessage> messagesFor(String chatId) => _repository.getMessages(chatId);
   ChatMessage? lastMessageFor(String chatId) => _repository.lastMessageFor(chatId);
   List<LinkedDevice> get devices => _liveDevices ?? _repository.getDevices();
+  List<MediaItem> mediaItemsFor(MediaCategory category) =>
+      _repository.getMediaItems(category);
   List<ShareLinkRecord> shareLinksFor(String chatId) =>
       _repository.getShareLinks(chatId);
 
