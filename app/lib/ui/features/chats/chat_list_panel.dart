@@ -52,6 +52,8 @@ class _ChatListPanelState extends State<ChatListPanel> {
   String _previewFor(ChatMessage? message) {
     if (message == null) return 'No messages yet';
     return switch (message.kind) {
+      MessageKind.image =>
+        message.text.isNotEmpty ? 'Photo · ${message.text}' : 'Photo',
       MessageKind.sticker => '${message.stickerEmoji ?? '🔐'} Sticker',
       MessageKind.gif => 'GIF · ${message.gifTag ?? 'animation'}',
       MessageKind.stegoImage => 'Photo · hidden note',

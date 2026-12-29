@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:tonychart/data/repositories/chat_repository.dart';
@@ -274,6 +276,73 @@ class AppViewModel extends ChangeNotifier {
     );
     _replyPreview = null;
     notifyListeners();
+  }
+
+  /// Shares a regular photo (distinct from steganography/encoded images), adds it
+  /// to the shared Media → Images library, and uploads it encrypted when online.
+  Future<void> sendImageMessage({
+    required String chatId,
+    required String fileName,
+    required Uint8List bytes,
+    String caption = '',
+  }) async {
+    final kb = bytes.length / 1024.0;
+    final sizeLabel = kb >= 1024
+        ? '${(kb / 1024).toStringAsFixed(1)} MB'
+        : '${kb.toStringAsFixed(0)} KB';
+    final thread = _repository.getThreadById(chatId);
+
+    final msg = _repository.addMessage(
+      chatId: chatId,
+      text: caption.trim(),
+      kind: MessageKind.image,
+      attachmentName: fileName,
+      attachmentMeta: '$sizeLabel · Photo',
+      replyToPreview: _replyPreview,
+      imageBytes: bytes,
+    );
+    _repository.addMediaItem(
+      MediaItem(
+        id: 'img_${msg.id}',
+        chatId: chatId,
+        chatTitle: thread?.title ?? 'Chat',
+        senderName: 'You',
+        category: MediaCategory.images,
+        title: fileName,
+        meta: '$sizeLabel · Photo',
+        timestamp: msg.timestamp,
+        accentColor: const Color(0xFF3E7CB1),
+        imageBytes: bytes,
+      ),
+    );
+    _replyPreview = null;
+    notifyListeners();
+
+    if (_api.hasToken) {
+      try {
+        final key = _repository.generateSnapshotKey();
+        final sealed = _e2ee.sealSnapshot(base64Encode(bytes), key);
+        final res = await _api.uploadMedia(
+          contentType: _guessImageMime(fileName),
+          ciphertextB64: sealed,
+        );
+        final blobId = res['blob_id'] as String?;
+        if (blobId != null) {
+          _repository.attachMediaBlobId(chatId, msg.id, blobId);
+          notifyListeners();
+        }
+      } catch (_) {
+        // Keep local image preview even if upload fails transiently.
+      }
+    }
+  }
+
+  String _guessImageMime(String fileName) {
+    final lower = fileName.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.gif')) return 'image/gif';
+    return 'image/jpeg';
   }
 
   void forwardMessage({

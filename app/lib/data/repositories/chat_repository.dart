@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:tonychart/data/services/e2ee_service.dart';
@@ -77,6 +78,10 @@ class ChatRepository {
     String? stickerEmoji,
     String? gifTag,
     bool isStegoHidden = false,
+    String? attachmentName,
+    String? attachmentMeta,
+    Uint8List? imageBytes,
+    String? mediaBlobId,
   }) {
     final thread = getThreadById(chatId);
     final msg = ChatMessage(
@@ -95,9 +100,25 @@ class ChatRepository {
       gifTag: gifTag,
       isStegoHidden: isStegoHidden,
       disappearsAfter: thread?.disappearingTimer,
+      attachmentName: attachmentName,
+      attachmentMeta: attachmentMeta,
+      imageBytes: imageBytes,
+      mediaBlobId: mediaBlobId,
     );
     _messagesByChat.putIfAbsent(chatId, () => []).add(msg);
     return msg;
+  }
+
+  void addMediaItem(MediaItem item) {
+    _mediaItems.insert(0, item);
+  }
+
+  void attachMediaBlobId(String chatId, String messageId, String blobId) {
+    final list = _messagesByChat[chatId];
+    if (list == null) return;
+    final idx = list.indexWhere((m) => m.id == messageId);
+    if (idx == -1) return;
+    list[idx] = list[idx].copyWith(mediaBlobId: blobId);
   }
 
   ChatMessage forwardMessage({
@@ -121,6 +142,8 @@ class ChatRepository {
       attachmentMeta: source.attachmentMeta,
       disappearsAfter: thread?.disappearingTimer,
       forwardedFrom: source.forwardedFrom ?? source.senderName,
+      imageBytes: source.imageBytes,
+      mediaBlobId: source.mediaBlobId,
     );
     _messagesByChat.putIfAbsent(targetChatId, () => []).add(msg);
     return msg;

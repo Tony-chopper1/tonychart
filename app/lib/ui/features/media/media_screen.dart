@@ -113,6 +113,7 @@ class _MediaScreenState extends State<MediaScreen> {
                 Container(
                   height: 150,
                   width: double.infinity,
+                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
                     gradient: LinearGradient(
@@ -124,7 +125,9 @@ class _MediaScreenState extends State<MediaScreen> {
                       ],
                     ),
                   ),
-                  child: Column(
+                  child: item.imageBytes != null
+                      ? Image.memory(item.imageBytes!, fit: BoxFit.cover)
+                      : Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
@@ -339,13 +342,19 @@ class _ImagesGrid extends StatelessWidget {
                         ],
                       ),
                     ),
-                    child: Center(
-                      child: Icon(
-                        Icons.photo_outlined,
-                        size: 36,
-                        color: Colors.white.withValues(alpha: 0.85),
-                      ),
-                    ),
+                    child: item.imageBytes != null
+                        ? Image.memory(
+                            item.imageBytes!,
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                          )
+                        : Center(
+                            child: Icon(
+                              Icons.photo_outlined,
+                              size: 36,
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
+                          ),
                   ),
                 ),
                 Padding(
