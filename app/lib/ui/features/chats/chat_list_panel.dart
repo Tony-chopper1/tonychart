@@ -219,10 +219,15 @@ class _ChatListPanelState extends State<ChatListPanel> {
               ),
             ),
             const SizedBox(height: 6),
-            // Segmented rounded pill tab bar (All | Unread | Groups)
+            // Segmented rounded pill tab bar (All | Unread | Groups | Media)
             _SegmentedFilterPillBar(
               activeFolder: vm.activeFolder,
-              onSelect: vm.setFolder,
+              isMediaActive: vm.activeSection == AppSection.media,
+              onSelectFolder: (folder) {
+                vm.setSection(AppSection.chats);
+                vm.setFolder(folder);
+              },
+              onOpenMedia: () => vm.setSection(AppSection.media),
             ),
           ],
           const SizedBox(height: 10),
@@ -309,16 +314,21 @@ class _NewChatButton extends StatelessWidget {
 class _SegmentedFilterPillBar extends StatefulWidget {
   const _SegmentedFilterPillBar({
     required this.activeFolder,
-    required this.onSelect,
+    required this.isMediaActive,
+    required this.onSelectFolder,
+    required this.onOpenMedia,
   });
 
   final ChatFolder activeFolder;
-  final ValueChanged<ChatFolder> onSelect;
+  final bool isMediaActive;
+  final ValueChanged<ChatFolder> onSelectFolder;
+  final VoidCallback onOpenMedia;
 
-  static const _tabs = [
+  static const _tabs = <(ChatFolder?, String)>[
     (ChatFolder.all, 'All'),
     (ChatFolder.unread, 'Unread'),
     (ChatFolder.groups, 'Groups'),
+    (null, 'Media'),
   ];
 
   @override
@@ -333,6 +343,7 @@ class _SegmentedFilterPillBarState extends State<_SegmentedFilterPillBar>
   late double _toIndex;
 
   int get _activeIndex {
+    if (widget.isMediaActive) return _SegmentedFilterPillBar._tabs.length - 1;
     final idx = _SegmentedFilterPillBar._tabs
         .indexWhere((t) => t.$1 == widget.activeFolder);
     return idx == -1 ? 0 : idx;
@@ -495,7 +506,14 @@ class _SegmentedFilterPillBarState extends State<_SegmentedFilterPillBar>
                         Expanded(
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onTap: () => widget.onSelect(tabs[i].$1),
+                            onTap: () {
+                              final folder = tabs[i].$1;
+                              if (folder == null) {
+                                widget.onOpenMedia();
+                              } else {
+                                widget.onSelectFolder(folder);
+                              }
+                            },
                             child: Center(
                               child: AnimatedDefaultTextStyle(
                                 duration: const Duration(milliseconds: 200),

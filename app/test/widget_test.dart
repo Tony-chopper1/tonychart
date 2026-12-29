@@ -214,7 +214,7 @@ void main() {
     final vm = _signedInVm();
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
-    await tester.tap(find.text('Media'));
+    await tester.tap(find.text('Media').first);
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Images'), findsOneWidget);
