@@ -154,6 +154,14 @@ class ChatRepository {
     list[idx] = list[idx].copyWith(reactions: current);
   }
 
+  void markMessageSent(String chatId, String messageId) {
+    final list = _messagesByChat[chatId];
+    if (list == null) return;
+    final idx = list.indexWhere((m) => m.id == messageId);
+    if (idx == -1) return;
+    list[idx] = list[idx].copyWith(status: MessageStatus.sent);
+  }
+
   void setDisappearingTimer(String chatId, Duration? timer) {
     final index = _threads.indexWhere((t) => t.id == chatId);
     if (index == -1) return;

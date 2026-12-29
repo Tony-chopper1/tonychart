@@ -233,6 +233,46 @@ class TonyChartApiClient {
     return (body['packs'] as List<dynamic>).cast<Map<String, dynamic>>();
   }
 
+  // --- Phase 5: Scheduled & silent message delivery engine ---
+
+  Future<Map<String, dynamic>> scheduleMessage({
+    required String chatId,
+    required String ciphertext,
+    required DateTime deliverAt,
+    String kind = 'text',
+    bool isSilent = false,
+  }) async {
+    final res = await _http.post(
+      _uri('/api/messages/schedule'),
+      headers: _headers(auth: true),
+      body: jsonEncode({
+        'chat_id': chatId,
+        'ciphertext': ciphertext,
+        'deliver_at': deliverAt.toUtc().toIso8601String(),
+        'kind': kind,
+        'is_silent': isSilent,
+      }),
+    );
+    return _decode(res);
+  }
+
+  Future<List<Map<String, dynamic>>> listScheduledMessages() async {
+    final res = await _http.get(
+      _uri('/api/messages/scheduled'),
+      headers: _headers(auth: true),
+    );
+    final body = _decode(res);
+    return (body['scheduled'] as List<dynamic>).cast<Map<String, dynamic>>();
+  }
+
+  Future<void> cancelScheduledMessage(String id) async {
+    final res = await _http.delete(
+      _uri('/api/messages/scheduled/$id'),
+      headers: _headers(auth: true),
+    );
+    _decode(res);
+  }
+
   Stream<Map<String, dynamic>> connectWebSocket() {
     disconnectWebSocket();
     final wsBase = baseUrl.replaceFirst(RegExp(r'^http'), 'ws');

@@ -455,3 +455,133 @@ async fn shares_encrypted_snapshots_and_media_proxy_flow() {
     assert_eq!(res.status(), StatusCode::OK);
     assert!(json_body(res).await["packs"].as_array().unwrap().len() >= 2);
 }
+
+#[tokio::test]
+async fn scheduled_and_silent_delivery_engine_promotes_due_messages() {
+    let pool = db::connect_and_migrate("sqlite::memory:")
+        .await
+        .expect("in-memory sqlite failed");
+    let state = AppState::new(pool, "test-jwt-secret-sched".to_string());
+    let app = build_app(state.clone());
+
+    // Register user
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/register")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({
+                        "username": "sched_dev",
+                        "password": "strongpassword123"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let token = json_body(res).await["token"].as_str().unwrap().to_string();
+
+    // Queue a due silent message (timestamp in the past)
+    let past = (chrono::Utc::now() - chrono::Duration::seconds(5)).to_rfc3339();
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/messages/schedule")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::from(
+                    json!({
+                        "chat_id": "c_core",
+                        "ciphertext": "silent_sched_payload",
+                        "deliver_at": past,
+                        "is_silent": true
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+
+    // Queue a future message and cancel it
+    let future = (chrono::Utc::now() + chrono::Duration::hours(2)).to_rfc3339();
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/messages/schedule")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::from(
+                    json!({
+                        "chat_id": "c_core",
+                        "ciphertext": "cancel_me",
+                        "deliver_at": future
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let cancel_id = json_body(res).await["id"].as_str().unwrap().to_string();
+
+    // List shows 2 pending
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/messages/scheduled")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(json_body(res).await["scheduled"].as_array().unwrap().len(), 2);
+
+    // Cancel future one
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(format!("/api/messages/scheduled/{cancel_id}"))
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+
+    // Dispatcher promotes the due silent message into live chat messages
+    let dispatched = tonychart_server::scheduled::dispatch_due_messages(&state)
+        .await
+        .unwrap();
+    assert_eq!(dispatched, 1);
+
+    let res = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/messages/c_core")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let msgs = json_body(res).await;
+    let list = msgs.as_array().unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0]["ciphertext"], "silent_sched_payload");
+    assert_eq!(list[0]["is_silent"], true);
+}

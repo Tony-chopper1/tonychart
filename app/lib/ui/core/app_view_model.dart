@@ -216,7 +216,7 @@ class AppViewModel extends ChangeNotifier {
   }) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
-    _repository.addMessage(
+    final msg = _repository.addMessage(
       chatId: chatId,
       text: trimmed,
       kind: isStegoHidden ? MessageKind.stegoImage : MessageKind.text,
@@ -225,6 +225,29 @@ class AppViewModel extends ChangeNotifier {
       replyToPreview: _replyPreview,
       isStegoHidden: isStegoHidden,
     );
+    if (scheduledFor != null) {
+      final delay = scheduledFor.difference(DateTime.now());
+      if (_api.hasToken) {
+        unawaited(
+          _api
+              .scheduleMessage(
+                chatId: chatId,
+                ciphertext: trimmed,
+                deliverAt: scheduledFor,
+                kind: isStegoHidden ? 'stego_image' : 'text',
+                isSilent: isSilent,
+              )
+              .catchError((_) => <String, dynamic>{}),
+        );
+      }
+      if (!delay.isNegative && delay.inHours < 24) {
+        final timer = Timer(delay, () {
+          _repository.markMessageSent(chatId, msg.id);
+          notifyListeners();
+        });
+        _scheduledTimers.add(timer);
+      }
+    }
     _replyPreview = null;
     notifyListeners();
   }

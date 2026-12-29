@@ -56,7 +56,7 @@ class ChatMessage {
   final String? attachmentMeta;
   final String? forwardedFrom;
 
-  ChatMessage copyWith({Map<String, int>? reactions}) {
+  ChatMessage copyWith({Map<String, int>? reactions, MessageStatus? status}) {
     return ChatMessage(
       id: id,
       chatId: chatId,
@@ -65,7 +65,7 @@ class ChatMessage {
       text: text,
       timestamp: timestamp,
       kind: kind,
-      status: status,
+      status: status ?? this.status,
       isSilent: isSilent,
       scheduledFor: scheduledFor,
       replyToPreview: replyToPreview,
