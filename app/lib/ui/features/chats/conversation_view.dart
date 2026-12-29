@@ -590,6 +590,7 @@ class _ConversationViewState extends State<ConversationView> {
                   StickerGifPicker(
                     stickers: widget.viewModel.stickerPack,
                     gifPresets: widget.viewModel.gifPresets,
+                    onSearchGifs: widget.viewModel.searchGifs,
                     onStickerSelected: (emoji) => widget.viewModel
                         .sendSticker(chatId: thread.id, emoji: emoji),
                     onGifSelected: (tag) =>

@@ -226,3 +226,232 @@ async fn auth_profile_and_qr_pairing_end_to_end() {
         .unwrap();
     assert_eq!(res.status(), StatusCode::OK);
 }
+
+#[tokio::test]
+async fn shares_encrypted_snapshots_and_media_proxy_flow() {
+    let app = test_app().await;
+
+    // Register user
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/register")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({
+                        "username": "alice_p4",
+                        "password": "strongpassword123"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let token = json_body(res).await["token"].as_str().unwrap().to_string();
+
+    // 1. Create encrypted snapshot share (server only sees ciphertext, never #key=)
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/shares")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::from(
+                    json!({
+                        "chat_id": "c_maya",
+                        "mode": "read_only_snapshot",
+                        "ttl_seconds": 3600,
+                        "max_uses": 1,
+                        "ciphertext": "opaque_nonce_ct_tag_blob"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let share_token = json_body(res).await["token"].as_str().unwrap().to_string();
+
+    // 2. First public GET returns opaque ciphertext and consumes the 1 use
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/shares/{share_token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let fetched = json_body(res).await;
+    assert_eq!(fetched["ciphertext"], "opaque_nonce_ct_tag_blob");
+    assert_eq!(fetched["uses_count"], 1);
+
+    // 3. Second GET returns 410 Gone (max_uses exhausted)
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/shares/{share_token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::GONE);
+
+    // 4. Create live invite, list it, revoke it, verify 410 Gone
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/shares")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::from(
+                    json!({
+                        "chat_id": "c_maya",
+                        "mode": "live_invite",
+                        "ttl_seconds": 600,
+                        "max_uses": 5
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let invite_token = json_body(res).await["token"].as_str().unwrap().to_string();
+
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/chats/c_maya/shares")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(json_body(res).await["shares"].as_array().unwrap().len(), 2);
+
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(format!("/api/shares/{invite_token}"))
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/shares/{invite_token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::GONE);
+
+    // 5. Encrypted media blob upload, download & delete
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/media")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::from(
+                    json!({
+                        "content_type": "image/webp",
+                        "ciphertext_b64": "ZW5jcnlwdGVkX2J5dGVzX3Yx"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let blob_id = json_body(res).await["blob_id"].as_str().unwrap().to_string();
+
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/media/{blob_id}"))
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(
+        json_body(res).await["ciphertext_b64"],
+        "ZW5jcnlwdGVkX2J5dGVzX3Yx"
+    );
+
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(format!("/api/media/{blob_id}"))
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+
+    // 6. Privacy-proxied GIF search & sticker packs manifest
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/gifs/search?q=coffee")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let gifs = json_body(res).await;
+    assert_eq!(gifs["privacy_proxied"], true);
+    assert_eq!(gifs["results"].as_array().unwrap().len(), 1);
+    assert_eq!(gifs["results"][0]["tag"], "coffee time");
+
+    let res = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/stickers/packs")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert!(json_body(res).await["packs"].as_array().unwrap().len() >= 2);
+}

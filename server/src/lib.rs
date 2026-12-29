@@ -3,6 +3,7 @@ pub mod config;
 pub mod db;
 pub mod devices;
 pub mod error;
+pub mod media;
 pub mod messages;
 pub mod pairing;
 pub mod shares;
@@ -42,6 +43,10 @@ pub fn build_app(state: AppState) -> Router {
         .route("/api/shares", post(shares::create_share))
         .route("/api/shares/{token}", get(shares::get_share).delete(shares::revoke_share))
         .route("/api/chats/{chat_id}/shares", get(shares::list_chat_shares))
+        .route("/api/media", post(media::upload_media))
+        .route("/api/media/{blob_id}", get(media::download_media).delete(media::delete_media))
+        .route("/api/gifs/search", get(media::search_gifs))
+        .route("/api/stickers/packs", get(media::list_sticker_packs))
         .route("/api/ws", get(ws::ws_handler))
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())

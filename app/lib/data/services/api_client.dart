@@ -195,6 +195,44 @@ class TonyChartApiClient {
     _decode(res);
   }
 
+  // --- Phase 4: Encrypted media blobs, privacy-proxied GIFs & sticker packs ---
+
+  Future<Map<String, dynamic>> uploadMedia({
+    required String contentType,
+    required String ciphertextB64,
+  }) async {
+    final res = await _http.post(
+      _uri('/api/media'),
+      headers: _headers(auth: true),
+      body: jsonEncode({
+        'content_type': contentType,
+        'ciphertext_b64': ciphertextB64,
+      }),
+    );
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> downloadMedia(String blobId) async {
+    final res = await _http.get(
+      _uri('/api/media/$blobId'),
+      headers: _headers(auth: true),
+    );
+    return _decode(res);
+  }
+
+  Future<List<Map<String, dynamic>>> searchGifs(String query) async {
+    final encoded = Uri.encodeQueryComponent(query);
+    final res = await _http.get(_uri('/api/gifs/search?q=$encoded'));
+    final body = _decode(res);
+    return (body['results'] as List<dynamic>).cast<Map<String, dynamic>>();
+  }
+
+  Future<List<Map<String, dynamic>>> listStickerPacks() async {
+    final res = await _http.get(_uri('/api/stickers/packs'));
+    final body = _decode(res);
+    return (body['packs'] as List<dynamic>).cast<Map<String, dynamic>>();
+  }
+
   Stream<Map<String, dynamic>> connectWebSocket() {
     disconnectWebSocket();
     final wsBase = baseUrl.replaceFirst(RegExp(r'^http'), 'ws');

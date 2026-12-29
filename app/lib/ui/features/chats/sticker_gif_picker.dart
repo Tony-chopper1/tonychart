@@ -8,12 +8,15 @@ class StickerGifPicker extends StatefulWidget {
     required this.gifPresets,
     required this.onStickerSelected,
     required this.onGifSelected,
+    this.onSearchGifs,
   });
 
   final List<String> stickers;
   final List<({String tag, Color color})> gifPresets;
   final ValueChanged<String> onStickerSelected;
   final ValueChanged<String> onGifSelected;
+  final Future<List<({String tag, Color color})>> Function(String query)?
+      onSearchGifs;
 
   @override
   State<StickerGifPicker> createState() => _StickerGifPickerState();
@@ -23,6 +26,7 @@ class _StickerGifPickerState extends State<StickerGifPicker>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   String _gifQuery = '';
+  List<({String tag, Color color})>? _remoteGifs;
 
   @override
   void initState() {
@@ -36,12 +40,22 @@ class _StickerGifPickerState extends State<StickerGifPicker>
     super.dispose();
   }
 
+  Future<void> _onGifQueryChanged(String value) async {
+    setState(() => _gifQuery = value);
+    final fetcher = widget.onSearchGifs;
+    if (fetcher == null) return;
+    final results = await fetcher(value);
+    if (!mounted || _gifQuery != value) return;
+    setState(() => _remoteGifs = results);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
-    final filteredGifs = widget.gifPresets
-        .where((g) => g.tag.toLowerCase().contains(_gifQuery.toLowerCase()))
-        .toList();
+    final filteredGifs = _remoteGifs ??
+        widget.gifPresets
+            .where((g) => g.tag.toLowerCase().contains(_gifQuery.toLowerCase()))
+            .toList();
 
     return Container(
       height: 268,
@@ -96,7 +110,7 @@ class _StickerGifPickerState extends State<StickerGifPicker>
                           borderRadius: BorderRadius.circular(17),
                         ),
                         child: TextField(
-                          onChanged: (v) => setState(() => _gifQuery = v),
+                          onChanged: _onGifQueryChanged,
                           style: TextStyle(fontSize: 13.5, color: c.textPrimary),
                           decoration: InputDecoration(
                             hintText: 'Search GIFs (privacy-proxied)…',
