@@ -199,23 +199,12 @@ class _ChatListPanelState extends State<ChatListPanel> {
                       width: 48,
                       child: Column(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                colors: [t.avatarColor, AppPalette.mint],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                            ),
-                            child: UserAvatar(
-                              name: t.title,
-                              color: t.avatarColor,
-                              radius: 20,
-                              isBot: t.isBot,
-                              isGroup: t.isGroup,
-                            ),
+                          UserAvatar(
+                            name: t.title,
+                            color: t.avatarColor,
+                            radius: 21,
+                            isBot: t.isBot,
+                            isGroup: t.isGroup,
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -446,12 +435,12 @@ class _FloatingChatCardState extends State<_FloatingChatCard> {
                   end: Alignment.bottomRight,
                 ),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: selected
-                ? Colors.white.withValues(alpha: 0.36)
-                : c.cardBorder,
-            width: 1.15,
-          ),
+          border: selected
+              ? null
+              : Border.all(
+                  color: c.cardBorder,
+                  width: 1.0,
+                ),
           boxShadow: [
             BoxShadow(
               color: selected

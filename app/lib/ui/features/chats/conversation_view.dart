@@ -197,7 +197,7 @@ class _ConversationViewState extends State<ConversationView> {
                   ),
                 ),
               ),
-              // Bubbly liquid-glass sage-mint Share droplet pill
+              // Bubbly liquid-glass sage-mint Share droplet pill (borderless)
               LiquidBubbleButton(
                 tooltip: 'Time-based share',
                 onTap: widget.onOpenShare,
@@ -206,7 +206,6 @@ class _ConversationViewState extends State<ConversationView> {
                 padding: const EdgeInsets.symmetric(horizontal: 13),
                 tintStart: c.sageBg.withValues(alpha: 0.85),
                 tintEnd: c.sageBg.withValues(alpha: 0.62),
-                borderColor: Colors.white.withValues(alpha: c.isDark ? 0.28 : 0.82),
                 blurSigma: 14,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
