@@ -19,8 +19,8 @@ class AppViewModel extends ChangeNotifier {
   String _currentUsername = '@tonychart_dev';
   late String _recoveryPhrase;
 
-  // UI state
-  ThemeMode _themeMode = ThemeMode.dark;
+  // UI state (Light Liquid Glass by default to match reference)
+  ThemeMode _themeMode = ThemeMode.light;
   AppSection _activeSection = AppSection.chats;
   ChatFolder _activeFolder = ChatFolder.all;
   String _searchQuery = '';
@@ -60,6 +60,7 @@ class AppViewModel extends ChangeNotifier {
       if (_vaultState == VaultState.locked) {
         final matchesFolder = switch (_activeFolder) {
           ChatFolder.all => true,
+          ChatFolder.unread => thread.unreadCount > 0,
           ChatFolder.personal => !thread.isGroup && !thread.isBot,
           ChatFolder.groups => thread.isGroup,
           ChatFolder.bots => thread.isBot,
@@ -136,6 +137,19 @@ class AppViewModel extends ChangeNotifier {
 
   void togglePin(String chatId) {
     _repository.togglePin(chatId);
+    notifyListeners();
+  }
+
+  void toggleReaction({
+    required String chatId,
+    required String messageId,
+    required String emoji,
+  }) {
+    _repository.toggleReaction(
+      chatId: chatId,
+      messageId: messageId,
+      emoji: emoji,
+    );
     notifyListeners();
   }
 

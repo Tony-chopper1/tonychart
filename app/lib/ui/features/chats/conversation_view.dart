@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:tonychart/domain/models/models.dart';
 import 'package:tonychart/ui/core/app_theme.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
-import 'package:tonychart/ui/core/chat_wallpaper.dart';
+import 'package:tonychart/ui/core/glass_surface.dart';
 import 'package:tonychart/ui/core/shared_widgets.dart';
 import 'package:tonychart/ui/features/chats/message_bubble.dart';
 import 'package:tonychart/ui/features/chats/sticker_gif_picker.dart';
@@ -79,7 +79,7 @@ class _ConversationViewState extends State<ConversationView> {
           children: [
             const ListTile(
               title: Text(
-                'Schedule message',
+                'Schedule encrypted message',
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
@@ -127,464 +127,483 @@ class _ConversationViewState extends State<ConversationView> {
     final thread = widget.thread;
     final messages = widget.viewModel.messagesFor(thread.id);
 
-    return Scaffold(
-      backgroundColor: c.canvas,
-      body: Column(
-        children: [
-          // Slim 56px Telegram-style header
-          Container(
-            height: 56,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            decoration: BoxDecoration(
-              color: c.header,
-              border: Border(bottom: BorderSide(color: c.hairline)),
-            ),
-            child: Row(
+    return Column(
+      children: [
+        // Frosted top header bar inside the floating chat card
+        Container(
+          height: 66,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: c.hairline)),
+          ),
+          child: Row(
+            children: [
+              if (widget.onBack != null)
+                IconButton(
+                  icon: Icon(Icons.arrow_back_rounded, color: c.textSubtle),
+                  onPressed: widget.onBack,
+                ),
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: widget.onToggleInfo,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        UserAvatar(
+                          name: thread.title,
+                          color: thread.avatarColor,
+                          radius: 20,
+                          isOnline: thread.isOnline,
+                          isBot: thread.isBot,
+                          isGroup: thread.isGroup,
+                          onlineBorderColor: Colors.white,
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                thread.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                              Text(
+                                thread.isBot
+                                    ? 'bot · ${thread.handle}'
+                                    : thread.isGroup
+                                        ? '${thread.memberCount ?? 0} members · E2EE'
+                                        : '${thread.isOnline ? 'online' : 'last seen recently'} · ${thread.handle}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: c.textSubtle,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // Sage-mint pill button matching the reference "Huddle" pill
+              Tooltip(
+                message: 'Time-based share',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: widget.onOpenShare,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.sageBg,
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: [
+                        BoxShadow(
+                          color: c.sageText.withValues(alpha: 0.12),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.timer_outlined,
+                          size: 15,
+                          color: c.sageText,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          'Share',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: c.sageText,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              if (widget.onToggleInfo != null)
+                IconButton(
+                  tooltip: 'Chat info',
+                  onPressed: widget.onToggleInfo,
+                  icon: Icon(
+                    Icons.view_sidebar_outlined,
+                    color: c.textSubtle,
+                    size: 20,
+                  ),
+                ),
+            ],
+          ),
+        ),
+
+        // Soft pastel mesh canvas + bubbles + floating composer pill
+        Expanded(
+          child: ChatMeshCanvas(
+            child: Column(
               children: [
-                if (widget.onBack != null)
-                  IconButton(
-                    icon: Icon(Icons.arrow_back_rounded, color: c.textSubtle),
-                    onPressed: widget.onBack,
-                  )
-                else
-                  const SizedBox(width: 8),
                 Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: widget.onToggleInfo,
-                    child: Padding(
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    itemCount: messages.length,
+                    itemBuilder: (context, index) {
+                      final msg = messages[index];
+                      final prev = index > 0 ? messages[index - 1] : null;
+                      final next = index < messages.length - 1
+                          ? messages[index + 1]
+                          : null;
+
+                      final showDate = prev == null ||
+                          prev.timestamp.day != msg.timestamp.day ||
+                          prev.timestamp.month != msg.timestamp.month;
+                      final isFirst = prev == null ||
+                          showDate ||
+                          prev.senderName != msg.senderName ||
+                          prev.isOutgoing != msg.isOutgoing;
+                      final isLast = next == null ||
+                          next.timestamp.day != msg.timestamp.day ||
+                          next.senderName != msg.senderName ||
+                          next.isOutgoing != msg.isOutgoing;
+
+                      final bubble = MessageBubble(
+                        message: msg,
+                        showSenderName: thread.isGroup,
+                        isFirstInGroup: isFirst,
+                        isLastInGroup: isLast,
+                        onReply: () =>
+                            widget.viewModel.setReplyPreview(msg.text),
+                        onReact: (emoji) => widget.viewModel.toggleReaction(
+                          chatId: thread.id,
+                          messageId: msg.id,
+                          emoji: emoji,
+                        ),
+                      );
+
+                      if (!showDate) return bubble;
+
+                      return Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.datePill,
+                                borderRadius: BorderRadius.circular(14),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color:
+                                        c.panelShadow.withValues(alpha: 0.10),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Text(
+                                _dateLabel(msg.timestamp),
+                                style: TextStyle(
+                                  color: c.datePillText,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                          bubble,
+                        ],
+                      );
+                    },
+                  ),
+                ),
+
+                // Reply or active mode indicator strip
+                if (widget.viewModel.replyPreview != null ||
+                    _sendSilent ||
+                    _scheduledFor != null ||
+                    _sendAsStego)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
+                    child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 4,
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.incomingBubble,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: c.cardBorder),
                       ),
                       child: Row(
                         children: [
-                          UserAvatar(
-                            name: thread.title,
-                            color: thread.avatarColor,
-                            radius: 19,
-                            isOnline: thread.isOnline,
-                            isBot: thread.isBot,
-                            isGroup: thread.isGroup,
-                            onlineBorderColor: c.header,
-                          ),
-                          const SizedBox(width: 11),
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          if (widget.viewModel.replyPreview != null) ...[
+                            Icon(
+                              Icons.reply_rounded,
+                              size: 16,
+                              color: c.accent,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                widget.viewModel.replyPreview!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () =>
+                                  widget.viewModel.setReplyPreview(null),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 17,
+                                color: c.textSubtle,
+                              ),
+                            ),
+                          ] else
+                            Wrap(
+                              spacing: 8,
                               children: [
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        thread.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w600,
-                                          color: c.textPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                    if (thread.disappearingTimer != null) ...[
-                                      const SizedBox(width: 5),
-                                      Icon(
-                                        Icons.timer_outlined,
-                                        size: 13.5,
-                                        color: c.accent,
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                Text(
-                                  thread.isBot
-                                      ? 'bot · privacy mode'
-                                      : thread.isGroup
-                                          ? '${thread.memberCount ?? 0} members'
-                                          : thread.isOnline
-                                              ? 'online'
-                                              : 'last seen recently',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: thread.isOnline
-                                        ? c.accent
-                                        : c.textSubtle,
+                                if (_sendSilent)
+                                  _ModeChip(
+                                    label: 'Silent',
+                                    icon: Icons.notifications_off_outlined,
+                                    onClear: () =>
+                                        setState(() => _sendSilent = false),
                                   ),
-                                ),
+                                if (_scheduledFor != null)
+                                  _ModeChip(
+                                    label:
+                                        'Scheduled ${DateFormat('HH:mm').format(_scheduledFor!)}',
+                                    icon: Icons.schedule_rounded,
+                                    onClear: () =>
+                                        setState(() => _scheduledFor = null),
+                                  ),
+                                if (_sendAsStego)
+                                  _ModeChip(
+                                    label: 'Stego image',
+                                    icon: Icons.image_search_rounded,
+                                    onClear: () =>
+                                        setState(() => _sendAsStego = false),
+                                  ),
                               ],
                             ),
-                          ),
                         ],
                       ),
                     ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Time-based share',
-                  onPressed: widget.onOpenShare,
-                  icon: Icon(
-                    Icons.share_arrival_time_outlined,
-                    color: c.textSubtle,
-                    size: 21,
+
+                // Sleek floating white/glass composer pill inside chat card
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
+                    decoration: BoxDecoration(
+                      color: c.incomingBubble,
+                      borderRadius: BorderRadius.circular(26),
+                      border: Border.all(color: c.panelBorder, width: 1.2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: c.panelShadow.withValues(alpha: 0.14),
+                          blurRadius: 16,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        PopupMenuButton<String>(
+                          tooltip: 'Attach & hidden options',
+                          icon: Icon(
+                            Icons.attach_file_rounded,
+                            color: c.textSubtle,
+                            size: 20,
+                          ),
+                          onSelected: (value) {
+                            if (value == 'silent') {
+                              setState(() => _sendSilent = !_sendSilent);
+                            } else if (value == 'schedule') {
+                              _pickSchedule();
+                            } else if (value == 'stego') {
+                              setState(() => _sendAsStego = !_sendAsStego);
+                            } else if (value == 'share') {
+                              widget.onOpenShare();
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'silent',
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.notifications_off_outlined,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    _sendSilent
+                                        ? 'Disable silent send'
+                                        : 'Send silently',
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem(
+                              value: 'schedule',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.schedule_rounded, size: 18),
+                                  SizedBox(width: 10),
+                                  Text('Schedule message'),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'stego',
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.image_search_rounded,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    _sendAsStego
+                                        ? 'Normal message'
+                                        : 'Hide inside image',
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem(
+                              value: 'share',
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.share_arrival_time_outlined,
+                                    size: 18,
+                                  ),
+                                  SizedBox(width: 10),
+                                  Text('Time-based share'),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        Expanded(
+                          child: TextField(
+                            controller: _composerController,
+                            onSubmitted: (_) => _send(),
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: c.textPrimary,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: _sendAsStego
+                                  ? 'Hidden note to embed in image…'
+                                  : 'Write a message to ${thread.title}…',
+                              hintStyle: TextStyle(
+                                color: c.textSubtle,
+                                fontSize: 13.5,
+                              ),
+                              border: InputBorder.none,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 10,
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Stickers & GIFs',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () =>
+                              setState(() => _showPicker = !_showPicker),
+                          icon: Icon(
+                            _showPicker
+                                ? Icons.keyboard_alt_outlined
+                                : Icons.sentiment_satisfied_rounded,
+                            color: c.textSubtle,
+                            size: 21,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: _send,
+                          child: Tooltip(
+                            message: 'Send message',
+                            child: Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [c.selectedStart, c.selectedEnd],
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color:
+                                        c.selectedEnd.withValues(alpha: 0.30),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: Icon(
+                                _scheduledFor != null
+                                    ? Icons.schedule_send_rounded
+                                    : Icons.arrow_upward_rounded,
+                                color: Colors.white,
+                                size: 19,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                if (widget.onToggleInfo != null)
-                  IconButton(
-                    tooltip: 'Chat info',
-                    onPressed: widget.onToggleInfo,
-                    icon: Icon(
-                      Icons.view_sidebar_outlined,
-                      color: c.textSubtle,
-                      size: 21,
-                    ),
+
+                if (_showPicker)
+                  StickerGifPicker(
+                    stickers: widget.viewModel.stickerPack,
+                    gifPresets: widget.viewModel.gifPresets,
+                    onStickerSelected: (emoji) => widget.viewModel
+                        .sendSticker(chatId: thread.id, emoji: emoji),
+                    onGifSelected: (tag) =>
+                        widget.viewModel.sendGif(chatId: thread.id, tag: tag),
                   ),
               ],
             ),
           ),
-
-          // Patterned Telegram wallpaper + grouped bubbles + floating composer
-          Expanded(
-            child: ChatWallpaper(
-              child: Column(
-                children: [
-                  Expanded(
-                    child: ListView.builder(
-                      controller: _scrollController,
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      itemCount: messages.length,
-                      itemBuilder: (context, index) {
-                        final msg = messages[index];
-                        final prev = index > 0 ? messages[index - 1] : null;
-                        final next = index < messages.length - 1
-                            ? messages[index + 1]
-                            : null;
-
-                        final showDate = prev == null ||
-                            prev.timestamp.day != msg.timestamp.day ||
-                            prev.timestamp.month != msg.timestamp.month;
-                        final isFirst = prev == null ||
-                            showDate ||
-                            prev.senderName != msg.senderName ||
-                            prev.isOutgoing != msg.isOutgoing;
-                        final isLast = next == null ||
-                            next.timestamp.day != msg.timestamp.day ||
-                            next.senderName != msg.senderName ||
-                            next.isOutgoing != msg.isOutgoing;
-
-                        final bubble = MessageBubble(
-                          message: msg,
-                          showSenderName: thread.isGroup,
-                          isFirstInGroup: isFirst,
-                          isLastInGroup: isLast,
-                          onReply: () =>
-                              widget.viewModel.setReplyPreview(msg.text),
-                        );
-
-                        if (!showDate) return bubble;
-
-                        return Column(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: c.datePill,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  _dateLabel(msg.timestamp),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            bubble,
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-
-                  // Reply or active mode indicator strip
-                  if (widget.viewModel.replyPreview != null ||
-                      _sendSilent ||
-                      _scheduledFor != null ||
-                      _sendAsStego)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: c.sidebar.withValues(alpha: 0.96),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            if (widget.viewModel.replyPreview != null) ...[
-                              Icon(Icons.reply_rounded,
-                                  size: 17, color: c.accent),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  widget.viewModel.replyPreview!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: c.textPrimary,
-                                  ),
-                                ),
-                              ),
-                              InkWell(
-                                onTap: () =>
-                                    widget.viewModel.setReplyPreview(null),
-                                child: Icon(
-                                  Icons.close_rounded,
-                                  size: 17,
-                                  color: c.textSubtle,
-                                ),
-                              ),
-                            ] else ...[
-                              Wrap(
-                                spacing: 8,
-                                children: [
-                                  if (_sendSilent)
-                                    _ModeChip(
-                                      label: 'Silent send',
-                                      icon: Icons.notifications_off_outlined,
-                                      onClear: () =>
-                                          setState(() => _sendSilent = false),
-                                    ),
-                                  if (_scheduledFor != null)
-                                    _ModeChip(
-                                      label:
-                                          'Scheduled ${DateFormat('HH:mm').format(_scheduledFor!)}',
-                                      icon: Icons.schedule_rounded,
-                                      onClear: () =>
-                                          setState(() => _scheduledFor = null),
-                                    ),
-                                  if (_sendAsStego)
-                                    _ModeChip(
-                                      label: 'Hide in image',
-                                      icon: Icons.image_search_rounded,
-                                      onClear: () =>
-                                          setState(() => _sendAsStego = false),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-
-                  // Sleek floating Telegram-style composer pill
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 720),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Expanded(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: c.sidebar,
-                                  borderRadius: BorderRadius.circular(24),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color:
-                                          Colors.black.withValues(alpha: 0.10),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 6),
-                                child: Row(
-                                  children: [
-                                    IconButton(
-                                      tooltip: 'Stickers & GIFs',
-                                      onPressed: () => setState(
-                                        () => _showPicker = !_showPicker,
-                                      ),
-                                      icon: Icon(
-                                        _showPicker
-                                            ? Icons.keyboard_alt_outlined
-                                            : Icons.sentiment_satisfied_rounded,
-                                        color: c.textSubtle,
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: TextField(
-                                        controller: _composerController,
-                                        onSubmitted: (_) => _send(),
-                                        style: TextStyle(
-                                          fontSize: 14.5,
-                                          color: c.textPrimary,
-                                        ),
-                                        decoration: InputDecoration(
-                                          hintText: _sendAsStego
-                                              ? 'Secret note to hide in image…'
-                                              : 'Message',
-                                          hintStyle: TextStyle(
-                                            color: c.textSubtle,
-                                            fontSize: 14.5,
-                                          ),
-                                          border: InputBorder.none,
-                                          isDense: true,
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                            vertical: 12,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    PopupMenuButton<String>(
-                                      tooltip: 'Send options',
-                                      icon: Icon(
-                                        Icons.add_circle_outline_rounded,
-                                        color: c.textSubtle,
-                                      ),
-                                      onSelected: (value) {
-                                        if (value == 'silent') {
-                                          setState(
-                                            () => _sendSilent = !_sendSilent,
-                                          );
-                                        } else if (value == 'schedule') {
-                                          _pickSchedule();
-                                        } else if (value == 'stego') {
-                                          setState(
-                                            () => _sendAsStego = !_sendAsStego,
-                                          );
-                                        } else if (value == 'share') {
-                                          widget.onOpenShare();
-                                        }
-                                      },
-                                      itemBuilder: (_) => [
-                                        PopupMenuItem(
-                                          value: 'silent',
-                                          child: Row(
-                                            children: [
-                                              const Icon(
-                                                Icons
-                                                    .notifications_off_outlined,
-                                                size: 18,
-                                              ),
-                                              const SizedBox(width: 10),
-                                              Text(
-                                                _sendSilent
-                                                    ? 'Disable silent send'
-                                                    : 'Send silently',
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        const PopupMenuItem(
-                                          value: 'schedule',
-                                          child: Row(
-                                            children: [
-                                              Icon(
-                                                Icons.schedule_rounded,
-                                                size: 18,
-                                              ),
-                                              SizedBox(width: 10),
-                                              Text('Schedule message'),
-                                            ],
-                                          ),
-                                        ),
-                                        PopupMenuItem(
-                                          value: 'stego',
-                                          child: Row(
-                                            children: [
-                                              const Icon(
-                                                Icons.image_search_rounded,
-                                                size: 18,
-                                              ),
-                                              const SizedBox(width: 10),
-                                              Text(
-                                                _sendAsStego
-                                                    ? 'Normal message'
-                                                    : 'Hide inside image',
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        const PopupMenuItem(
-                                          value: 'share',
-                                          child: Row(
-                                            children: [
-                                              Icon(
-                                                Icons
-                                                    .share_arrival_time_outlined,
-                                                size: 18,
-                                              ),
-                                              SizedBox(width: 10),
-                                              Text('Time-based share'),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            SizedBox(
-                              width: 46,
-                              height: 46,
-                              child: FloatingActionButton(
-                                heroTag: null,
-                                elevation: 2,
-                                backgroundColor: c.accent,
-                                foregroundColor: Colors.white,
-                                tooltip: 'Send message',
-                                onPressed: _send,
-                                shape: const CircleBorder(),
-                                child: Icon(
-                                  _scheduledFor != null
-                                      ? Icons.schedule_send_rounded
-                                      : Icons.send_rounded,
-                                  size: 20,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  if (_showPicker)
-                    StickerGifPicker(
-                      stickers: widget.viewModel.stickerPack,
-                      gifPresets: widget.viewModel.gifPresets,
-                      onStickerSelected: (emoji) => widget.viewModel
-                          .sendSticker(chatId: thread.id, emoji: emoji),
-                      onGifSelected: (tag) =>
-                          widget.viewModel.sendGif(chatId: thread.id, tag: tag),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -604,9 +623,9 @@ class _ModeChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
-        color: c.accent.withValues(alpha: 0.14),
+        color: c.accentSoft,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
