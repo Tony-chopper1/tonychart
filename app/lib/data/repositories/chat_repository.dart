@@ -1,0 +1,212 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:tonychart/data/services/mock_data_service.dart';
+import 'package:tonychart/domain/models/models.dart';
+
+/// Single source of truth for Phase 1 chat, bot, device, and share state.
+class ChatRepository {
+  ChatRepository({MockDataService? mockDataService})
+      : _mock = mockDataService ?? MockDataService() {
+    _threads = List<ChatThread>.from(_mock.initialThreads());
+    _messagesByChat = {
+      for (final entry in _mock.initialMessages().entries)
+        entry.key: List<ChatMessage>.from(entry.value),
+    };
+    _bots = List<BotProfile>.from(_mock.initialBots());
+    _devices = List<LinkedDevice>.from(_mock.initialDevices());
+  }
+
+  final MockDataService _mock;
+  final Random _random = Random();
+
+  late List<ChatThread> _threads;
+  late Map<String, List<ChatMessage>> _messagesByChat;
+  late List<BotProfile> _bots;
+  late List<LinkedDevice> _devices;
+  final List<ShareLinkRecord> _shareLinks = [];
+
+  List<String> get stickerPack => _mock.stickerPack;
+  List<({String tag, Color color})> get gifPresets => _mock.gifPresets;
+
+  List<ChatThread> getThreads({required VaultState vaultState}) {
+    final visible = _threads.where((thread) {
+      if (vaultState == VaultState.realUnlocked) return thread.isHiddenVault;
+      if (vaultState == VaultState.decoyUnlocked) return thread.isDecoy;
+      return !thread.isHiddenVault && !thread.isDecoy;
+    }).toList();
+
+    visible.sort((a, b) {
+      if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
+      final aLast = lastMessageFor(a.id)?.timestamp ?? DateTime(2000);
+      final bLast = lastMessageFor(b.id)?.timestamp ?? DateTime(2000);
+      return bLast.compareTo(aLast);
+    });
+    return visible;
+  }
+
+  ChatThread? getThreadById(String id) {
+    for (final thread in _threads) {
+      if (thread.id == id) return thread;
+    }
+    return null;
+  }
+
+  List<ChatMessage> getMessages(String chatId) =>
+      List.unmodifiable(_messagesByChat[chatId] ?? const <ChatMessage>[]);
+
+  ChatMessage? lastMessageFor(String chatId) {
+    final list = _messagesByChat[chatId];
+    if (list == null || list.isEmpty) return null;
+    return list.last;
+  }
+
+  ChatMessage addMessage({
+    required String chatId,
+    required String text,
+    MessageKind kind = MessageKind.text,
+    bool isSilent = false,
+    DateTime? scheduledFor,
+    String? replyToPreview,
+    String? stickerEmoji,
+    String? gifTag,
+    bool isStegoHidden = false,
+  }) {
+    final thread = getThreadById(chatId);
+    final msg = ChatMessage(
+      id: 'm_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(999)}',
+      chatId: chatId,
+      senderName: 'You',
+      isOutgoing: true,
+      text: text,
+      timestamp: DateTime.now(),
+      kind: kind,
+      status: scheduledFor != null ? MessageStatus.scheduled : MessageStatus.sent,
+      isSilent: isSilent,
+      scheduledFor: scheduledFor,
+      replyToPreview: replyToPreview,
+      stickerEmoji: stickerEmoji,
+      gifTag: gifTag,
+      isStegoHidden: isStegoHidden,
+      disappearsAfter: thread?.disappearingTimer,
+    );
+    _messagesByChat.putIfAbsent(chatId, () => []).add(msg);
+    return msg;
+  }
+
+  void markAsRead(String chatId) {
+    final index = _threads.indexWhere((t) => t.id == chatId);
+    if (index == -1) return;
+    _threads[index] = _threads[index].copyWith(unreadCount: 0);
+  }
+
+  void togglePin(String chatId) {
+    final index = _threads.indexWhere((t) => t.id == chatId);
+    if (index == -1) return;
+    _threads[index] = _threads[index].copyWith(
+      isPinned: !_threads[index].isPinned,
+    );
+  }
+
+  void setDisappearingTimer(String chatId, Duration? timer) {
+    final index = _threads.indexWhere((t) => t.id == chatId);
+    if (index == -1) return;
+    _threads[index] = _threads[index].copyWith(
+      disappearingTimer: timer,
+      clearDisappearingTimer: timer == null,
+    );
+  }
+
+  List<BotProfile> getBots() => List.unmodifiable(_bots);
+
+  BotProfile createBot({
+    required String displayName,
+    required String username,
+    required String description,
+    required bool privacyModeEnabled,
+  }) {
+    final normalized = username.startsWith('@') ? username : '@$username';
+    final hex = _random.nextInt(0xFFFF).toRadixString(16).padLeft(4, '0');
+    final tail = _random.nextInt(0xFFFF).toRadixString(16).padLeft(4, '0');
+    final bot = BotProfile(
+      id: 'b_${DateTime.now().microsecondsSinceEpoch}',
+      displayName: displayName,
+      username: normalized,
+      description: description,
+      tokenPreview: 'tc_bot_$hex...$tail',
+      privacyModeEnabled: privacyModeEnabled,
+      commands: const ['/start', '/help'],
+      createdAt: DateTime.now(),
+    );
+    _bots = [bot, ..._bots];
+    return bot;
+  }
+
+  List<ShareLinkRecord> getShareLinks(String chatId) =>
+      _shareLinks.where((s) => s.chatId == chatId).toList().reversed.toList();
+
+  ShareLinkRecord createShareLink({
+    required String chatId,
+    required ShareMode mode,
+    required Duration ttl,
+    int? maxUses,
+  }) {
+    final token = _randomToken(8);
+    final keyFrag = _randomToken(12);
+    final url = switch (mode) {
+      ShareMode.liveInvite => 'https://tonychart.app/j/$token',
+      ShareMode.readOnlySnapshot =>
+        'https://tonychart.app/s/$token#key=$keyFrag',
+      ShareMode.disappearingTimer => 'timer://${ttl.inSeconds}s/$chatId',
+    };
+    final record = ShareLinkRecord(
+      id: 'sh_${DateTime.now().microsecondsSinceEpoch}',
+      chatId: chatId,
+      mode: mode,
+      url: url,
+      expiresAt: DateTime.now().add(ttl),
+      maxUses: maxUses,
+    );
+    _shareLinks.add(record);
+    return record;
+  }
+
+  List<LinkedDevice> getDevices() => List.unmodifiable(_devices);
+
+  void unlinkDevice(String id) {
+    _devices = _devices.where((d) => d.id != id || d.isCurrent).toList();
+  }
+
+  String generateMockRecoveryKey() {
+    const words = [
+      'cipher',
+      'nebula',
+      'quartz',
+      'harbor',
+      'timber',
+      'vector',
+      'cobalt',
+      'signal',
+      'prism',
+      'anchor',
+      'velvet',
+      'orbit',
+      'falcon',
+      'meadow',
+      'marble',
+      'pulse',
+    ];
+    return List.generate(
+      12,
+      (_) => words[_random.nextInt(words.length)],
+    ).join(' ');
+  }
+
+  String _randomToken(int length) {
+    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    return List.generate(
+      length,
+      (_) => chars[_random.nextInt(chars.length)],
+    ).join();
+  }
+}
