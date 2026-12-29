@@ -1,28 +1,39 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:tonychart/data/repositories/chat_repository.dart';
+import 'package:tonychart/data/services/api_client.dart';
 import 'package:tonychart/domain/models/models.dart';
 
 enum AppSection { chats, bots, qrLink, vault, settings }
 
 /// Root ViewModel driving Phase 1 navigation, auth, theme, chats, bots, and vault state.
 class AppViewModel extends ChangeNotifier {
-  AppViewModel({ChatRepository? repository})
-      : _repository = repository ?? ChatRepository() {
+  AppViewModel({
+    ChatRepository? repository,
+    TonyChartApiClient? apiClient,
+  })  : _repository = repository ?? ChatRepository(),
+        _api = apiClient ?? TonyChartApiClient() {
     _recoveryPhrase = _repository.generateMockRecoveryKey();
     _selectedChatId = 'c_maya';
   }
 
   final ChatRepository _repository;
+  final TonyChartApiClient _api;
+  StreamSubscription<Map<String, dynamic>>? _wsSub;
 
   // Session & auth
-  bool _isAuthenticated = true; // Set false to test Auth flow immediately via Settings -> Sign out
+  bool _isAuthenticated = true; // Set false via Settings -> Log out to test live Auth
+  bool _serverOnline = false;
+  List<LinkedDevice>? _liveDevices;
+  String? _authError;
   String _currentUsername = '@tonychart_dev';
   String _currentDisplayName = 'TonyChart User';
   String _currentBio = 'Zero-knowledge identity active';
   late String _recoveryPhrase;
 
-  // UI state (Light Liquid Glass by default to match reference)
-  ThemeMode _themeMode = ThemeMode.light;
+  // UI state (OLED Dark Glass by default)
+  ThemeMode _themeMode = ThemeMode.dark;
   AppSection _activeSection = AppSection.chats;
   ChatFolder _activeFolder = ChatFolder.all;
   String _searchQuery = '';
@@ -38,6 +49,11 @@ class AppViewModel extends ChangeNotifier {
 
   // Getters
   bool get isAuthenticated => _isAuthenticated;
+  bool get serverOnline => _serverOnline;
+  bool get hasLiveSession => _api.hasToken;
+  String? get authError => _authError;
+  String get apiBaseUrl => _api.baseUrl;
+  TonyChartApiClient get api => _api;
   String get currentUsername => _currentUsername;
   String get currentDisplayName => _currentDisplayName;
   String get currentBio => _currentBio;
@@ -95,7 +111,7 @@ class AppViewModel extends ChangeNotifier {
   List<ChatMessage> messagesFor(String chatId) => _repository.getMessages(chatId);
   ChatMessage? lastMessageFor(String chatId) => _repository.lastMessageFor(chatId);
   List<BotProfile> get bots => _repository.getBots();
-  List<LinkedDevice> get devices => _repository.getDevices();
+  List<LinkedDevice> get devices => _liveDevices ?? _repository.getDevices();
   List<ShareLinkRecord> shareLinksFor(String chatId) =>
       _repository.getShareLinks(chatId);
 
@@ -264,8 +280,151 @@ class AppViewModel extends ChangeNotifier {
   }
 
   void unlinkDevice(String id) {
+    if (_api.hasToken && _liveDevices != null) {
+      unawaited(
+        _api.unlinkDevice(id).then((_) => refreshDevices()).catchError((_) {}),
+      );
+      return;
+    }
     _repository.unlinkDevice(id);
     notifyListeners();
+  }
+
+  Future<bool> checkServerHealth() async {
+    final online = await _api.checkHealth();
+    if (_serverOnline != online) {
+      _serverOnline = online;
+      notifyListeners();
+    }
+    return online;
+  }
+
+  Future<bool> registerWithServer({
+    required String username,
+    required String password,
+    String? displayName,
+  }) async {
+    _authError = null;
+    try {
+      final res = await _api.register(
+        username: username,
+        password: password,
+        displayName: displayName,
+        platform: 'Desktop',
+      );
+      _applyAuthResponse(res);
+      _serverOnline = true;
+      await refreshDevices();
+      _startWebSocket();
+      return true;
+    } catch (e) {
+      _authError = e is ApiException ? e.message : 'Server unreachable';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> loginWithServer({
+    required String username,
+    required String password,
+  }) async {
+    _authError = null;
+    try {
+      final res = await _api.login(
+        username: username,
+        password: password,
+        platform: 'Desktop',
+      );
+      _applyAuthResponse(res);
+      _serverOnline = true;
+      await refreshDevices();
+      _startWebSocket();
+      return true;
+    } catch (e) {
+      _authError = e is ApiException ? e.message : 'Server unreachable';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  void completeQrPairing(Map<String, dynamic> pollResponse) {
+    _applyAuthResponse(pollResponse);
+    _serverOnline = true;
+    unawaited(refreshDevices());
+    _startWebSocket();
+  }
+
+  void _applyAuthResponse(Map<String, dynamic> res) {
+    final token = res['token'] as String?;
+    final user = res['user'] as Map<String, dynamic>?;
+    final phrase = res['recovery_phrase'] as String?;
+    if (token != null) _api.setToken(token);
+    if (user != null) {
+      _currentUsername = (user['username'] as String?) ?? _currentUsername;
+      _currentDisplayName =
+          (user['display_name'] as String?) ?? _currentDisplayName;
+      _currentBio = (user['bio'] as String?) ?? _currentBio;
+    }
+    if (phrase != null && phrase.isNotEmpty) {
+      _recoveryPhrase = phrase;
+    }
+    _isAuthenticated = true;
+    _panicLocked = false;
+    notifyListeners();
+  }
+
+  Future<void> refreshDevices() async {
+    if (!_api.hasToken) return;
+    try {
+      final res = await _api.listDevices();
+      final currentId = res['current_device_id'] as String?;
+      final list = (res['devices'] as List<dynamic>? ?? const [])
+          .cast<Map<String, dynamic>>();
+      _liveDevices = [
+        for (final d in list)
+          LinkedDevice(
+            id: d['id'] as String,
+            name: d['name'] as String,
+            platform: d['platform'] as String,
+            lastActive: 'Synced',
+            isCurrent: d['id'] == currentId,
+          ),
+      ];
+      notifyListeners();
+    } catch (_) {
+      // Keep previous list on transient error.
+    }
+  }
+
+  Future<String?> approvePairingId(String pairingId) async {
+    if (!_api.hasToken) {
+      return 'Sign in to the Rust server first to approve QR pairing.';
+    }
+    try {
+      final res = await _api.approvePairing(pairingId.trim());
+      await refreshDevices();
+      final dev = res['device'] as Map<String, dynamic>?;
+      return 'Approved ${dev?['name'] ?? 'desktop device'}!';
+    } catch (e) {
+      return e is ApiException ? e.message : 'Approval failed';
+    }
+  }
+
+  void _startWebSocket() {
+    _wsSub?.cancel();
+    if (!_api.hasToken) return;
+    try {
+      _wsSub = _api.connectWebSocket().listen(
+        (event) {
+          if (event['type'] == 'device_paired') {
+            unawaited(refreshDevices());
+          }
+        },
+        onError: (_) {},
+      );
+    } catch (_) {
+      // Offline / unsupported environment — safe fallback.
+    }
   }
 
   void setPrivacyBlur(bool enabled) {
@@ -347,9 +506,22 @@ class AppViewModel extends ChangeNotifier {
   }
 
   void signOut() {
+    _wsSub?.cancel();
+    _wsSub = null;
+    _api.disconnectWebSocket();
+    _api.setToken(null);
+    _liveDevices = null;
+    _authError = null;
     _isAuthenticated = false;
     _vaultState = VaultState.locked;
     _activeSection = AppSection.chats;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _wsSub?.cancel();
+    _api.dispose();
+    super.dispose();
   }
 }
