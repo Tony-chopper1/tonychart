@@ -47,42 +47,54 @@ class ChatListPanel extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 10, 8),
+            padding: const EdgeInsets.fromLTRB(14, 14, 8, 8),
             child: Row(
               children: [
-                Text(
-                  vaultState == VaultState.realUnlocked
-                      ? 'Hidden Vault'
-                      : vaultState == VaultState.decoyUnlocked
-                          ? 'Messages'
-                          : 'tonychart',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          vaultState == VaultState.realUnlocked
+                              ? 'Hidden Vault'
+                              : vaultState == VaultState.decoyUnlocked
+                                  ? 'Messages'
+                                  : 'tonychart',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              Theme.of(context).textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.4,
+                                  ),
+                        ),
                       ),
-                ),
-                const SizedBox(width: 8),
-                if (vaultState == VaultState.realUnlocked)
-                  const StatusPill(
-                    label: 'Vault',
-                    icon: Icons.visibility_off_rounded,
-                    color: AppPalette.stealth,
-                  )
-                else
-                  const StatusPill(
-                    label: 'E2EE',
-                    icon: Icons.lock_rounded,
-                    color: AppPalette.encrypted,
+                      const SizedBox(width: 6),
+                      if (vaultState == VaultState.realUnlocked)
+                        const StatusPill(
+                          label: 'Vault',
+                          icon: Icons.visibility_off_rounded,
+                          color: AppPalette.stealth,
+                        )
+                      else
+                        const StatusPill(
+                          label: 'E2EE',
+                          icon: Icons.lock_rounded,
+                          color: AppPalette.encrypted,
+                        ),
+                    ],
                   ),
-                const Spacer(),
+                ),
                 if (vaultState != VaultState.locked)
                   IconButton(
                     tooltip: 'Lock vault',
+                    visualDensity: VisualDensity.compact,
                     onPressed: viewModel.lockVault,
                     icon: const Icon(Icons.lock_outline_rounded),
                   ),
                 IconButton(
                   tooltip: viewModel.isDarkMode ? 'Light mode' : 'Dark mode',
+                  visualDensity: VisualDensity.compact,
                   onPressed: viewModel.toggleTheme,
                   icon: Icon(
                     viewModel.isDarkMode
