@@ -6,7 +6,7 @@ import 'package:tonychart/data/services/e2ee_service.dart';
 import 'package:tonychart/data/services/mock_data_service.dart';
 import 'package:tonychart/domain/models/models.dart';
 
-/// Single source of truth for chat, bot, device, and share state.
+/// Single source of truth for chat, device, and share state.
 class ChatRepository {
   ChatRepository({
     MockDataService? mockDataService,
@@ -18,7 +18,6 @@ class ChatRepository {
       for (final entry in _mock.initialMessages().entries)
         entry.key: List<ChatMessage>.from(entry.value),
     };
-    _bots = List<BotProfile>.from(_mock.initialBots());
     _devices = List<LinkedDevice>.from(_mock.initialDevices());
   }
 
@@ -28,7 +27,6 @@ class ChatRepository {
 
   late List<ChatThread> _threads;
   late Map<String, List<ChatMessage>> _messagesByChat;
-  late List<BotProfile> _bots;
   late List<LinkedDevice> _devices;
   final List<ShareLinkRecord> _shareLinks = [];
 
@@ -161,31 +159,6 @@ class ChatRepository {
       disappearingTimer: timer,
       clearDisappearingTimer: timer == null,
     );
-  }
-
-  List<BotProfile> getBots() => List.unmodifiable(_bots);
-
-  BotProfile createBot({
-    required String displayName,
-    required String username,
-    required String description,
-    required bool privacyModeEnabled,
-  }) {
-    final normalized = username.startsWith('@') ? username : '@$username';
-    final hex = _random.nextInt(0xFFFF).toRadixString(16).padLeft(4, '0');
-    final tail = _random.nextInt(0xFFFF).toRadixString(16).padLeft(4, '0');
-    final bot = BotProfile(
-      id: 'b_${DateTime.now().microsecondsSinceEpoch}',
-      displayName: displayName,
-      username: normalized,
-      description: description,
-      tokenPreview: 'tc_bot_$hex...$tail',
-      privacyModeEnabled: privacyModeEnabled,
-      commands: const ['/start', '/help'],
-      createdAt: DateTime.now(),
-    );
-    _bots = [bot, ..._bots];
-    return bot;
   }
 
   List<ShareLinkRecord> getShareLinks(String chatId) =>

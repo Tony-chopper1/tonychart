@@ -9,7 +9,6 @@ import 'package:tonychart/ui/core/glass_surface.dart';
 import 'package:tonychart/ui/core/shared_widgets.dart';
 import 'package:tonychart/ui/features/auth/auth_screen.dart';
 import 'package:tonychart/ui/features/auth/qr_link_screen.dart';
-import 'package:tonychart/ui/features/bots/bots_screen.dart';
 import 'package:tonychart/ui/features/chats/chat_info_drawer.dart';
 import 'package:tonychart/ui/features/chats/chat_list_panel.dart';
 import 'package:tonychart/ui/features/chats/conversation_view.dart';
@@ -164,10 +163,6 @@ class _TonyChartAppShellState extends State<TonyChartAppShell> {
                               _openShare(context, vm.selectedThread!),
                           onToggleInfo: vm.toggleInfoDrawer,
                         ),
-                  AppSection.bots => BotsScreen(
-                      viewModel: vm,
-                      onBack: () => vm.setSection(AppSection.chats),
-                    ),
                   AppSection.qrLink => QrLinkScreen(
                       viewModel: vm,
                       onBack: () => vm.setSection(AppSection.chats),
@@ -214,10 +209,6 @@ class _TonyChartAppShellState extends State<TonyChartAppShell> {
               child: GlassPanel(
                 radius: 24,
                 child: switch ((vm.activeSection, _mobileChatOpen)) {
-                  (AppSection.bots, _) => BotsScreen(
-                      viewModel: vm,
-                      onBack: () => vm.setSection(AppSection.chats),
-                    ),
                   (AppSection.qrLink, _) => QrLinkScreen(
                       viewModel: vm,
                       onBack: () => vm.setSection(AppSection.chats),
@@ -331,14 +322,6 @@ class _GlassCapsuleRailState extends State<_GlassCapsuleRail> {
             ),
             const SizedBox(height: 8),
             _CapsuleNavItem(
-              icon: Icons.smart_toy_outlined,
-              label: 'Bots',
-              activeColor: activeBlue,
-              selected: vm.activeSection == AppSection.bots,
-              onTap: () => vm.setSection(AppSection.bots),
-            ),
-            const SizedBox(height: 8),
-            _CapsuleNavItem(
               icon: Icons.group_outlined,
               label: 'Groups',
               activeColor: activeBlue,
@@ -427,9 +410,8 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
 
   int get _selectedIndex => switch (viewModel.activeSection) {
         AppSection.chats => 0,
-        AppSection.bots => 1,
-        AppSection.qrLink => 2,
-        AppSection.settings || AppSection.vault => 3,
+        AppSection.qrLink => 1,
+        AppSection.settings || AppSection.vault => 2,
       };
 
   @override
@@ -437,7 +419,7 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
     final c = TonyColors.of(context);
     final activeBlue = c.isDark ? const Color(0xFF5EB5F7) : const Color(0xFF2B88E5);
     final idx = _selectedIndex;
-    final alignX = -1.0 + (idx * 2.0 / 3.0);
+    final alignX = -1.0 + idx.toDouble();
 
     return _FrostedCapsuleSurface(
       radius: 36,
@@ -451,7 +433,7 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
             curve: Curves.easeOutCubic,
             alignment: Alignment(alignX, 0),
             child: FractionallySizedBox(
-              widthFactor: 0.25,
+              widthFactor: 1.0 / 3.0,
               heightFactor: 1.0,
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -479,18 +461,9 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
               ),
               Expanded(
                 child: _MobileCapsuleItem(
-                  icon: Icons.smart_toy_outlined,
-                  label: 'Bots',
-                  selected: idx == 1,
-                  activeColor: activeBlue,
-                  onTap: () => onSelect(AppSection.bots),
-                ),
-              ),
-              Expanded(
-                child: _MobileCapsuleItem(
                   icon: Icons.qr_code_2_rounded,
                   label: 'QR',
-                  selected: idx == 2,
+                  selected: idx == 1,
                   activeColor: activeBlue,
                   onTap: () => onSelect(AppSection.qrLink),
                 ),
@@ -500,7 +473,7 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
                   username: viewModel.currentUsername,
                   label: 'Profile',
                   activeColor: activeBlue,
-                  selected: idx == 3,
+                  selected: idx == 2,
                   compact: true,
                   onTap: () => onSelect(AppSection.settings),
                 ),

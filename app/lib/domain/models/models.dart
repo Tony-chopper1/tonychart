@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-enum ChatFolder { all, unread, personal, groups, bots, hidden }
+enum ChatFolder { all, unread, personal, groups, hidden }
 
 enum MessageKind { text, sticker, gif, stegoImage, file }
 
@@ -89,7 +89,6 @@ class ChatThread {
     required this.isOnline,
     required this.isPinned,
     required this.isGroup,
-    required this.isBot,
     required this.isHiddenVault,
     required this.isDecoy,
     required this.unreadCount,
@@ -106,7 +105,6 @@ class ChatThread {
   final bool isOnline;
   final bool isPinned;
   final bool isGroup;
-  final bool isBot;
   final bool isHiddenVault;
   final bool isDecoy;
   final int unreadCount;
@@ -129,7 +127,6 @@ class ChatThread {
       isOnline: isOnline,
       isPinned: isPinned ?? this.isPinned,
       isGroup: isGroup,
-      isBot: isBot,
       isHiddenVault: isHiddenVault,
       isDecoy: isDecoy,
       unreadCount: unreadCount ?? this.unreadCount,
@@ -141,29 +138,6 @@ class ChatThread {
       description: description,
     );
   }
-}
-
-@immutable
-class BotProfile {
-  const BotProfile({
-    required this.id,
-    required this.displayName,
-    required this.username,
-    required this.description,
-    required this.tokenPreview,
-    required this.privacyModeEnabled,
-    required this.commands,
-    required this.createdAt,
-  });
-
-  final String id;
-  final String displayName;
-  final String username;
-  final String description;
-  final String tokenPreview;
-  final bool privacyModeEnabled;
-  final List<String> commands;
-  final DateTime createdAt;
 }
 
 @immutable

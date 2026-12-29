@@ -152,7 +152,6 @@ class _ForwardMessageDialogState extends State<ForwardMessageDialog> {
                               name: thread.title,
                               color: thread.avatarColor,
                               radius: 18,
-                              isBot: thread.isBot,
                               isGroup: thread.isGroup,
                             ),
                             title: Text(
