@@ -1,0 +1,21 @@
+[package]
+name = "tonychart-crypto-core"
+version = "0.3.0"
+edition = "2021"
+description = "Shared Rust E2EE cryptographic core for tonychart (X3DH, Double Ratchet, Sender Keys, Snapshot, Vault)"
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+x25519-dalek = { version = "2", features = ["static_secrets", "serde"] }
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+chacha20poly1305 = "0.10"
+hkdf = "0.12"
+sha2 = "0.10"
+argon2 = "0.5"
+rand = "0.8"
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+zeroize = { version = "1", features = ["derive"] }
