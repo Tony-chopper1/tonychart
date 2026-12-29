@@ -96,21 +96,27 @@ class _MeshPainter extends CustomPainter {
     final rect = Offset.zero & size;
     canvas.drawRect(rect, Paint()..color = top);
 
-    // Subtle soft mint glow at top-left/mid-right
+    // Subtle soft mint glow at top-left/mid (fade to 0-alpha mint, NOT black!)
     final mintPaint = Paint()
       ..shader = RadialGradient(
         center: const Alignment(-0.75, -0.55),
-        radius: 0.9,
-        colors: [mint.withValues(alpha: 0.85), Colors.transparent],
+        radius: 0.95,
+        colors: [
+          mint.withValues(alpha: 0.9),
+          mint.withValues(alpha: 0.0),
+        ],
       ).createShader(rect);
     canvas.drawRect(rect, mintPaint);
 
     // Soft warm peach glow at bottom-center behind composer
     final peachPaint = Paint()
       ..shader = RadialGradient(
-        center: const Alignment(-0.15, 0.92),
-        radius: 0.85,
-        colors: [peach.withValues(alpha: 0.9), Colors.transparent],
+        center: const Alignment(-0.15, 0.95),
+        radius: 0.9,
+        colors: [
+          peach.withValues(alpha: 0.92),
+          peach.withValues(alpha: 0.0),
+        ],
       ).createShader(rect);
     canvas.drawRect(rect, peachPaint);
   }

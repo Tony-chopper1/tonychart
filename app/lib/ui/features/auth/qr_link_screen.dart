@@ -49,7 +49,7 @@ class _QrLinkScreenState extends State<QrLinkScreen> {
         'tonychart://link?user=${widget.viewModel.currentUsername}&nonce=$_nonce&ttl=$_secondsLeft';
 
     return Scaffold(
-      backgroundColor: c.surfaceSheet,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: c.header,
         leading: widget.onBack != null

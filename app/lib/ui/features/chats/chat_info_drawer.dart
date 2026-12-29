@@ -29,9 +29,8 @@ class ChatInfoDrawer extends StatelessWidget {
     final c = TonyColors.of(context);
     final links = viewModel.shareLinksFor(thread.id);
 
-    return Container(
-      width: 300,
-      color: c.sidebar,
+    return SizedBox(
+      width: 288,
       child: Column(
         children: [
           Container(
