@@ -81,25 +81,31 @@ class _MessageBubbleState extends State<MessageBubble> {
 
     Widget bubbleBody;
     if (msg.kind == MessageKind.sticker) {
-      bubbleBody = Column(
-        crossAxisAlignment:
-            isOut ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      bubbleBody = Stack(
+        clipBehavior: Clip.none,
         children: [
-          Text(
-            msg.stickerEmoji ?? msg.text,
-            style: const TextStyle(fontSize: 82, height: 1.05),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(
-              color: c.datePill,
-              borderRadius: BorderRadius.circular(10),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14, right: 6),
+            child: Text(
+              msg.stickerEmoji ?? msg.text,
+              style: const TextStyle(fontSize: 82, height: 1.0),
             ),
-            child: DefaultTextStyle(
-              style: const TextStyle(color: Colors.white, fontSize: 11),
-              child: IconTheme(
-                data: const IconThemeData(color: Colors.white, size: 13),
-                child: metaWidget,
+          ),
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: c.datePill,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: DefaultTextStyle(
+                style: const TextStyle(color: Colors.white, fontSize: 11),
+                child: IconTheme(
+                  data: const IconThemeData(color: Colors.white, size: 13),
+                  child: metaWidget,
+                ),
               ),
             ),
           ),

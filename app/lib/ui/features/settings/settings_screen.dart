@@ -84,7 +84,7 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 16),
 
               // Appearance & Privacy group
-              _SectionLabel('Privacy & Appearance'),
+              const _SectionLabel('Privacy & Appearance'),
               _SettingsGroup(
                 children: [
                   SwitchListTile(
@@ -147,7 +147,7 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 16),
 
               // Linked Devices group
-              _SectionLabel('Devices'),
+              const _SectionLabel('Devices'),
               _SettingsGroup(
                 children: [
                   ListTile(
@@ -196,7 +196,7 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 16),
 
               // Recovery key
-              _SectionLabel('Recovery Key'),
+              const _SectionLabel('Recovery Key'),
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
