@@ -253,14 +253,9 @@ class _LiquidBubbleButtonState extends State<LiquidBubbleButton> {
               borderRadius: br,
               boxShadow: [
                 BoxShadow(
-                  color: end.withValues(alpha: _hovered ? 0.42 : 0.28),
-                  blurRadius: _hovered ? 18 : 13,
+                  color: end.withValues(alpha: _hovered ? 0.38 : 0.24),
+                  blurRadius: _hovered ? 18 : 12,
                   offset: const Offset(0, 6),
-                ),
-                BoxShadow(
-                  color: Colors.white.withValues(alpha: 0.45),
-                  blurRadius: 6,
-                  offset: const Offset(0, -1),
                 ),
               ],
             ),
@@ -284,11 +279,12 @@ class _LiquidBubbleButtonState extends State<LiquidBubbleButton> {
                             end: Alignment.bottomCenter,
                             colors: [start, end],
                           ),
-                          border: Border.all(
-                            color: widget.borderColor ??
-                                Colors.white.withValues(alpha: 0.62),
-                            width: 1.4,
-                          ),
+                          border: widget.borderColor != null
+                              ? Border.all(
+                                  color: widget.borderColor!,
+                                  width: 1.2,
+                                )
+                              : null,
                         ),
                       ),
                     ),

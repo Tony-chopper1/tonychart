@@ -304,23 +304,16 @@ class _GlassRail extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Column(
           children: [
-            // User avatar
+            // User avatar (borderless)
             Tooltip(
               message: vm.currentUsername,
               child: InkWell(
                 borderRadius: BorderRadius.circular(24),
                 onTap: () => vm.setSection(AppSection.settings),
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: c.panelBorder, width: 1.5),
-                  ),
-                  child: UserAvatar(
-                    name: vm.currentUsername,
-                    color: AppPalette.slate,
-                    radius: 20,
-                  ),
+                child: UserAvatar(
+                  name: vm.currentUsername,
+                  color: AppPalette.slate,
+                  radius: 21,
                 ),
               ),
             ),
@@ -444,12 +437,6 @@ class _RailItem extends StatelessWidget {
                         )
                       : null,
                   borderRadius: BorderRadius.circular(18),
-                  border: selected
-                      ? Border.all(
-                          color: Colors.white.withValues(alpha: 0.56),
-                          width: 1.3,
-                        )
-                      : null,
                   boxShadow: selected
                       ? [
                           BoxShadow(
@@ -503,7 +490,6 @@ class _RailItem extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppPalette.sageBg,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.white, width: 1.2),
                     ),
                     child: Text(
                       '$badgeCount',
