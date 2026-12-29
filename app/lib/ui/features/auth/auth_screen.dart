@@ -57,6 +57,29 @@ class _AuthScreenState extends State<AuthScreen> {
       _statusMessage = null;
     });
 
+    // Prefer Firebase Auth when initialized (Android / iOS / macOS / Windows)
+    if (widget.viewModel.isFirebaseReady &&
+        email.isNotEmpty &&
+        password.length >= 6) {
+      final ok = _isSignUp
+          ? await widget.viewModel.signUpWithFirebaseEmail(
+              username: username,
+              email: email,
+              password: password,
+            )
+          : await widget.viewModel.loginWithFirebaseEmail(
+              email: email,
+              password: password,
+            );
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          if (!ok) _statusMessage = widget.viewModel.authError;
+        });
+      }
+      return;
+    }
+
     final online = await widget.viewModel.checkServerHealth();
     if (!online || password.isEmpty) {
       widget.viewModel.signIn(
@@ -95,6 +118,26 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
 
+    // Use native OS Google Sign-In via Firebase when supported & initialized
+    if (widget.viewModel.isFirebaseReady) {
+      setState(() {
+        _busy = true;
+        _statusMessage = null;
+      });
+      final ok = await widget.viewModel.signInWithFirebaseGoogle(
+        usernameOverride: username.isNotEmpty ? username : null,
+      );
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          if (!ok && widget.viewModel.authError != null) {
+            _statusMessage = widget.viewModel.authError;
+          }
+        });
+      }
+      return;
+    }
+
     final chosen = await GoogleAccountPickerDialog.show(context);
     if (chosen == null || !mounted) return;
 
@@ -113,6 +156,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
     final online = widget.viewModel.serverOnline;
+    final firebaseReady = widget.viewModel.isFirebaseReady;
     final recents = widget.viewModel.recentAccounts;
 
     return Scaffold(
@@ -152,18 +196,24 @@ class _AuthScreenState extends State<AuthScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                     decoration: BoxDecoration(
-                      color: (online ? AppPalette.green : AppPalette.amber)
+                      color: (firebaseReady || online
+                              ? AppPalette.green
+                              : AppPalette.amber)
                           .withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      online
-                          ? 'Rust Axum online'
-                          : 'Offline mode · ready to sign in',
+                      firebaseReady
+                          ? 'Firebase Auth ready'
+                          : online
+                              ? 'Rust Axum online'
+                              : 'Offline mode · ready to sign in',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: online ? AppPalette.green : AppPalette.amber,
+                        color: firebaseReady || online
+                            ? AppPalette.green
+                            : AppPalette.amber,
                       ),
                     ),
                   ),

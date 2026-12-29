@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:tonychart/data/services/firebase_auth_service.dart';
 import 'package:tonychart/ui/core/app_theme.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
 import 'package:tonychart/ui/features/app_shell/app_shell.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(TonyChartApp(viewModel: AppViewModel()));
+  final firebaseAuth = FirebaseAuthService();
+  await firebaseAuth.initializeIfSupported();
+  runApp(
+    TonyChartApp(
+      viewModel: AppViewModel(firebaseAuthService: firebaseAuth),
+    ),
+  );
 }
 
 class TonyChartApp extends StatelessWidget {

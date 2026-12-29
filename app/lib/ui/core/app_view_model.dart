@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:tonychart/data/repositories/chat_repository.dart';
 import 'package:tonychart/data/services/api_client.dart';
 import 'package:tonychart/data/services/e2ee_service.dart';
+import 'package:tonychart/data/services/firebase_auth_service.dart';
 import 'package:tonychart/domain/models/models.dart';
 
 enum AppSection { chats, media, qrLink, vault, settings }
@@ -16,9 +17,11 @@ class AppViewModel extends ChangeNotifier {
     ChatRepository? repository,
     TonyChartApiClient? apiClient,
     E2eeService? e2eeService,
+    FirebaseAuthService? firebaseAuthService,
   })  : _repository = repository ?? ChatRepository(),
         _api = apiClient ?? TonyChartApiClient(),
-        _e2ee = e2eeService ?? E2eeService() {
+        _e2ee = e2eeService ?? E2eeService(),
+        _firebaseAuth = firebaseAuthService ?? FirebaseAuthService() {
     _recoveryPhrase = _repository.generateMockRecoveryKey();
     _selectedChatId = 'c_maya';
   }
@@ -26,6 +29,7 @@ class AppViewModel extends ChangeNotifier {
   final ChatRepository _repository;
   final TonyChartApiClient _api;
   final E2eeService _e2ee;
+  final FirebaseAuthService _firebaseAuth;
   StreamSubscription<Map<String, dynamic>>? _wsSub;
   final List<Timer> _scheduledTimers = [];
 
@@ -77,6 +81,7 @@ class AppViewModel extends ChangeNotifier {
   // Getters
   bool get isAuthenticated => _isAuthenticated;
   bool get serverOnline => _serverOnline;
+  bool get isFirebaseReady => _firebaseAuth.isReady;
   bool get hasLiveSession => _api.hasToken;
   String? get authError => _authError;
   String get apiBaseUrl => _api.baseUrl;
@@ -787,7 +792,80 @@ class AppViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<bool> signUpWithFirebaseEmail({
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    _authError = null;
+    try {
+      final result = await _firebaseAuth.signUpWithEmail(
+        email: email,
+        password: password,
+        displayName: username,
+      );
+      signIn(
+        username,
+        email: result.email,
+        displayName: result.displayName,
+        provider: result.provider,
+      );
+      return true;
+    } catch (e) {
+      _authError = e.toString().replaceFirst(RegExp(r'^\[.*?\]\s*'), '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> loginWithFirebaseEmail({
+    required String email,
+    required String password,
+  }) async {
+    _authError = null;
+    try {
+      final result = await _firebaseAuth.signInWithEmail(
+        email: email,
+        password: password,
+      );
+      signIn(
+        result.displayName,
+        email: result.email,
+        displayName: result.displayName,
+        provider: result.provider,
+      );
+      return true;
+    } catch (e) {
+      _authError = e.toString().replaceFirst(RegExp(r'^\[.*?\]\s*'), '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> signInWithFirebaseGoogle({String? usernameOverride}) async {
+    _authError = null;
+    try {
+      final result = await _firebaseAuth.signInWithGoogle();
+      if (result == null) return false;
+      final handle = (usernameOverride != null && usernameOverride.trim().isNotEmpty)
+          ? usernameOverride.trim()
+          : result.email.split('@').first;
+      signIn(
+        handle,
+        email: result.email,
+        displayName: result.displayName,
+        provider: 'google',
+      );
+      return true;
+    } catch (e) {
+      _authError = e.toString().replaceFirst(RegExp(r'^\[.*?\]\s*'), '');
+      notifyListeners();
+      return false;
+    }
+  }
+
   void signOut() {
+    unawaited(_firebaseAuth.signOut().catchError((_) {}));
     _wsSub?.cancel();
     _wsSub = null;
     _api.disconnectWebSocket();
