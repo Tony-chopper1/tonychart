@@ -83,27 +83,17 @@ class _ChatListPanelState extends State<ChatListPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Brand header: orange-rust send badge + Tonychart + New Chat pill
+          // Brand header: custom TonyChart logo + title + New Chat pill
           Row(
             children: [
               GestureDetector(
                 onTap: widget.onOpenMenu,
-                child: Container(
-                  width: 34,
-                  height: 34,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [Color(0xFFE97F43), Color(0xFF9C4B2C)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                  child: const Icon(
-                    Icons.send_rounded,
-                    color: Colors.white,
-                    size: 16,
-                  ),
+                child: Image.asset(
+                  'assets/logo.png',
+                  width: 42,
+                  height: 42,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.medium,
                 ),
               ),
               const SizedBox(width: 10),
