@@ -68,11 +68,10 @@ class _OrbBackdropPainter extends CustomPainter {
     }
 
     if (isDark) {
-      drawOrb(const Alignment(-0.85, -0.8), 0.75, const Color(0xFF5067C9), 0.50);
-      drawOrb(const Alignment(0.15, -0.65), 0.65, const Color(0xFF1D7FA8), 0.42);
-      drawOrb(const Alignment(-0.55, 0.85), 0.72, const Color(0xFF238F86), 0.36);
-      drawOrb(const Alignment(0.75, 0.72), 0.78, const Color(0xFF9C546E), 0.40);
-      drawOrb(const Alignment(0.88, -0.25), 0.52, const Color(0xFF6B53C2), 0.32);
+      // Pure OLED black base with ultra-subtle neutral matte depth glow
+      drawOrb(const Alignment(-0.85, -0.8), 0.78, const Color(0xFF1E1E24), 0.36);
+      drawOrb(const Alignment(0.20, -0.60), 0.65, const Color(0xFF16161B), 0.28);
+      drawOrb(const Alignment(0.78, 0.75), 0.76, const Color(0xFF1B1B20), 0.32);
     } else {
       drawOrb(const Alignment(-0.88, -0.82), 0.82, const Color(0xFF9BA8F8), 0.72);
       drawOrb(const Alignment(0.05, -0.68), 0.70, const Color(0xFF8FD3F4), 0.62);
@@ -233,9 +232,9 @@ class ChatMeshCanvas extends StatelessWidget {
           end: Alignment.bottomCenter,
           colors: c.isDark
               ? [
-                  Colors.white.withValues(alpha: 0.03),
+                  Colors.white.withValues(alpha: 0.02),
                   Colors.transparent,
-                  const Color(0xFF1E293B).withValues(alpha: 0.16),
+                  Colors.black.withValues(alpha: 0.25),
                 ]
               : [
                   Colors.white.withValues(alpha: 0.24),
