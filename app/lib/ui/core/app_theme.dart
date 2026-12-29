@@ -1,197 +1,323 @@
 import 'package:flutter/material.dart';
 
-/// Semantic colors inspired by modern Telegram light and dark themes.
+/// Refined Telegram-inspired color tokens for Daylight and Midnight Slate themes.
 abstract final class AppPalette {
-  // Brand & accents
-  static const Color primary = Color(0xFF2AABEE);
-  static const Color primaryDark = Color(0xFF229ED9);
-  static const Color encrypted = Color(0xFF2ECC71);
-  static const Color warning = Color(0xFFF5A623);
-  static const Color danger = Color(0xFFE5484D);
-  static const Color stealth = Color(0xFF8E7CFF);
+  // Primary accents
+  static const Color blueLight = Color(0xFF3390EC);
+  static const Color blueDark = Color(0xFF5EB5F7);
+  static const Color green = Color(0xFF4DCD5E);
+  static const Color amber = Color(0xFFF5A623);
+  static const Color red = Color(0xFFE5504D);
+  static const Color violet = Color(0xFF8C7AE6);
+  static const Color teal = Color(0xFF26A69A);
+  static const Color orange = Color(0xFFEF7D45);
 
-  // Dark theme surfaces
-  static const Color darkBg = Color(0xFF0E1621);
-  static const Color darkSurface = Color(0xFF17212B);
-  static const Color darkSurfaceAlt = Color(0xFF1E2C3A);
-  static const Color darkRail = Color(0xFF101923);
-  static const Color darkDivider = Color(0xFF23303E);
+  // Dark — Midnight Slate
+  static const Color darkCanvas = Color(0xFF0E1621);
+  static const Color darkWallpaperTint = Color(0xFF1A2838);
+  static const Color darkSidebar = Color(0xFF17212B);
+  static const Color darkHeader = Color(0xFF17212B);
+  static const Color darkHover = Color(0xFF202B36);
+  static const Color darkSelected = Color(0xFF2B5278);
+  static const Color darkInput = Color(0xFF242F3D);
+  static const Color darkDivider = Color(0xFF0D141C);
+  static const Color darkHairline = Color(0xFF222E3A);
   static const Color darkIncoming = Color(0xFF182533);
   static const Color darkOutgoing = Color(0xFF2B5278);
+  static const Color darkOutgoingAlt = Color(0xFF325E8A);
+  static const Color darkText = Color(0xFFF5F7FA);
+  static const Color darkSubtle = Color(0xFF7D8B99);
+  static const Color darkMetaOut = Color(0xFF7DB0E0);
 
-  // Light theme surfaces
-  static const Color lightBg = Color(0xFFEAF1F6);
-  static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceAlt = Color(0xFFF4F7FA);
-  static const Color lightRail = Color(0xFFE3ECF3);
-  static const Color lightDivider = Color(0xFFDCE4EC);
+  // Light — Daylight
+  static const Color lightCanvas = Color(0xFFDFEAF2);
+  static const Color lightWallpaperTint = Color(0xFFC8D9E6);
+  static const Color lightSidebar = Color(0xFFFFFFFF);
+  static const Color lightHeader = Color(0xFFFFFFFF);
+  static const Color lightHover = Color(0xFFF4F6F8);
+  static const Color lightSelected = Color(0xFF3390EC);
+  static const Color lightInput = Color(0xFFF1F3F5);
+  static const Color lightDivider = Color(0xFFE6EAEE);
+  static const Color lightHairline = Color(0xFFE8ECEF);
   static const Color lightIncoming = Color(0xFFFFFFFF);
   static const Color lightOutgoing = Color(0xFFEEFFDE);
+  static const Color lightOutgoingAlt = Color(0xFFE1F7CC);
+  static const Color lightText = Color(0xFF111820);
+  static const Color lightSubtle = Color(0xFF707579);
+  static const Color lightMetaOut = Color(0xFF4CA855);
 }
 
 abstract final class AppTheme {
   static ThemeData light() {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppPalette.primary,
+    final scheme = ColorScheme.fromSeed(
+      seedColor: AppPalette.blueLight,
       brightness: Brightness.light,
-      primary: AppPalette.primaryDark,
-      secondary: AppPalette.stealth,
-      surface: AppPalette.lightSurface,
-      error: AppPalette.danger,
+      primary: AppPalette.blueLight,
+      secondary: AppPalette.violet,
+      surface: AppPalette.lightSidebar,
+      error: AppPalette.red,
     );
 
     return ThemeData(
       useMaterial3: true,
-      colorScheme: colorScheme,
-      scaffoldBackgroundColor: AppPalette.lightBg,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: AppPalette.lightSidebar,
       dividerColor: AppPalette.lightDivider,
+      splashFactory: InkSparkle.splashFactory,
+      textTheme: _textTheme(AppPalette.lightText, AppPalette.lightSubtle),
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppPalette.lightSurface,
-        foregroundColor: Color(0xFF101820),
+        backgroundColor: AppPalette.lightHeader,
+        foregroundColor: AppPalette.lightText,
         elevation: 0,
-        scrolledUnderElevation: 0.5,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
-        color: AppPalette.lightSurface,
+        color: AppPalette.lightSidebar,
         elevation: 0,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: AppPalette.lightDivider),
         ),
       ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: AppPalette.lightSurfaceAlt,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppPalette.lightSidebar,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppPalette.lightSidebar,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       extensions: const [
-        ChatBubbleColors(
-          incoming: AppPalette.lightIncoming,
-          outgoing: AppPalette.lightOutgoing,
-          rail: AppPalette.lightRail,
-          chatCanvas: AppPalette.lightBg,
-          surfaceAlt: AppPalette.lightSurfaceAlt,
-          subtleText: Color(0xFF5D6D7E),
-          outgoingMeta: Color(0xFF4F8A4F),
+        TonyColors(
+          sidebar: AppPalette.lightSidebar,
+          header: AppPalette.lightHeader,
+          canvas: AppPalette.lightCanvas,
+          wallpaperTint: AppPalette.lightWallpaperTint,
+          hover: AppPalette.lightHover,
+          selectedChat: AppPalette.lightSelected,
+          inputFill: AppPalette.lightInput,
+          hairline: AppPalette.lightHairline,
+          incomingBubble: AppPalette.lightIncoming,
+          outgoingBubble: AppPalette.lightOutgoing,
+          outgoingBubbleAlt: AppPalette.lightOutgoingAlt,
+          textPrimary: AppPalette.lightText,
+          textSubtle: AppPalette.lightSubtle,
+          metaOutgoing: AppPalette.lightMetaOut,
+          accent: AppPalette.blueLight,
+          datePill: Color(0x4D3D5A73),
+          surfaceSheet: Color(0xFFF3F5F7),
+          onSelectedChat: Colors.white,
         ),
       ],
     );
   }
 
   static ThemeData dark() {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppPalette.primary,
+    final scheme = ColorScheme.fromSeed(
+      seedColor: AppPalette.blueDark,
       brightness: Brightness.dark,
-      primary: AppPalette.primary,
-      secondary: AppPalette.stealth,
-      surface: AppPalette.darkSurface,
-      error: AppPalette.danger,
+      primary: AppPalette.blueDark,
+      secondary: AppPalette.violet,
+      surface: AppPalette.darkSidebar,
+      error: AppPalette.red,
     );
 
     return ThemeData(
       useMaterial3: true,
-      colorScheme: colorScheme,
-      scaffoldBackgroundColor: AppPalette.darkBg,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: AppPalette.darkSidebar,
       dividerColor: AppPalette.darkDivider,
+      splashFactory: InkSparkle.splashFactory,
+      textTheme: _textTheme(AppPalette.darkText, AppPalette.darkSubtle),
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppPalette.darkSurface,
-        foregroundColor: Color(0xFFEAF2F8),
+        backgroundColor: AppPalette.darkHeader,
+        foregroundColor: AppPalette.darkText,
         elevation: 0,
-        scrolledUnderElevation: 0.5,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
-        color: AppPalette.darkSurface,
+        color: AppPalette.darkSidebar,
         elevation: 0,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: AppPalette.darkDivider),
         ),
       ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: AppPalette.darkSurfaceAlt,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppPalette.darkSidebar,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: const Color(0xFF1E2A36),
+        surfaceTintColor: Colors.transparent,
+        elevation: 8,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       extensions: const [
-        ChatBubbleColors(
-          incoming: AppPalette.darkIncoming,
-          outgoing: AppPalette.darkOutgoing,
-          rail: AppPalette.darkRail,
-          chatCanvas: AppPalette.darkBg,
-          surfaceAlt: AppPalette.darkSurfaceAlt,
-          subtleText: Color(0xFF8AA0B5),
-          outgoingMeta: Color(0xFF8CC4E8),
+        TonyColors(
+          sidebar: AppPalette.darkSidebar,
+          header: AppPalette.darkHeader,
+          canvas: AppPalette.darkCanvas,
+          wallpaperTint: AppPalette.darkWallpaperTint,
+          hover: AppPalette.darkHover,
+          selectedChat: AppPalette.darkSelected,
+          inputFill: AppPalette.darkInput,
+          hairline: AppPalette.darkHairline,
+          incomingBubble: AppPalette.darkIncoming,
+          outgoingBubble: AppPalette.darkOutgoing,
+          outgoingBubbleAlt: AppPalette.darkOutgoingAlt,
+          textPrimary: AppPalette.darkText,
+          textSubtle: AppPalette.darkSubtle,
+          metaOutgoing: AppPalette.darkMetaOut,
+          accent: AppPalette.blueDark,
+          datePill: Color(0x9917212B),
+          surfaceSheet: Color(0xFF0E1621),
+          onSelectedChat: Colors.white,
         ),
       ],
+    );
+  }
+
+  static TextTheme _textTheme(Color primary, Color subtle) {
+    return TextTheme(
+      titleLarge: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.3,
+        color: primary,
+      ),
+      titleMedium: TextStyle(
+        fontSize: 15.5,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.1,
+        color: primary,
+      ),
+      bodyLarge: TextStyle(fontSize: 14.5, height: 1.32, color: primary),
+      bodyMedium: TextStyle(fontSize: 13.5, height: 1.3, color: primary),
+      bodySmall: TextStyle(fontSize: 12, color: subtle),
     );
   }
 }
 
 @immutable
-class ChatBubbleColors extends ThemeExtension<ChatBubbleColors> {
-  const ChatBubbleColors({
-    required this.incoming,
-    required this.outgoing,
-    required this.rail,
-    required this.chatCanvas,
-    required this.surfaceAlt,
-    required this.subtleText,
-    required this.outgoingMeta,
+class TonyColors extends ThemeExtension<TonyColors> {
+  const TonyColors({
+    required this.sidebar,
+    required this.header,
+    required this.canvas,
+    required this.wallpaperTint,
+    required this.hover,
+    required this.selectedChat,
+    required this.inputFill,
+    required this.hairline,
+    required this.incomingBubble,
+    required this.outgoingBubble,
+    required this.outgoingBubbleAlt,
+    required this.textPrimary,
+    required this.textSubtle,
+    required this.metaOutgoing,
+    required this.accent,
+    required this.datePill,
+    required this.surfaceSheet,
+    required this.onSelectedChat,
   });
 
-  final Color incoming;
-  final Color outgoing;
-  final Color rail;
-  final Color chatCanvas;
-  final Color surfaceAlt;
-  final Color subtleText;
-  final Color outgoingMeta;
+  final Color sidebar;
+  final Color header;
+  final Color canvas;
+  final Color wallpaperTint;
+  final Color hover;
+  final Color selectedChat;
+  final Color inputFill;
+  final Color hairline;
+  final Color incomingBubble;
+  final Color outgoingBubble;
+  final Color outgoingBubbleAlt;
+  final Color textPrimary;
+  final Color textSubtle;
+  final Color metaOutgoing;
+  final Color accent;
+  final Color datePill;
+  final Color surfaceSheet;
+  final Color onSelectedChat;
 
-  static ChatBubbleColors of(BuildContext context) =>
-      Theme.of(context).extension<ChatBubbleColors>()!;
+  static TonyColors of(BuildContext context) =>
+      Theme.of(context).extension<TonyColors>()!;
 
   @override
-  ChatBubbleColors copyWith({
-    Color? incoming,
-    Color? outgoing,
-    Color? rail,
-    Color? chatCanvas,
-    Color? surfaceAlt,
-    Color? subtleText,
-    Color? outgoingMeta,
+  TonyColors copyWith({
+    Color? sidebar,
+    Color? header,
+    Color? canvas,
+    Color? wallpaperTint,
+    Color? hover,
+    Color? selectedChat,
+    Color? inputFill,
+    Color? hairline,
+    Color? incomingBubble,
+    Color? outgoingBubble,
+    Color? outgoingBubbleAlt,
+    Color? textPrimary,
+    Color? textSubtle,
+    Color? metaOutgoing,
+    Color? accent,
+    Color? datePill,
+    Color? surfaceSheet,
+    Color? onSelectedChat,
   }) {
-    return ChatBubbleColors(
-      incoming: incoming ?? this.incoming,
-      outgoing: outgoing ?? this.outgoing,
-      rail: rail ?? this.rail,
-      chatCanvas: chatCanvas ?? this.chatCanvas,
-      surfaceAlt: surfaceAlt ?? this.surfaceAlt,
-      subtleText: subtleText ?? this.subtleText,
-      outgoingMeta: outgoingMeta ?? this.outgoingMeta,
+    return TonyColors(
+      sidebar: sidebar ?? this.sidebar,
+      header: header ?? this.header,
+      canvas: canvas ?? this.canvas,
+      wallpaperTint: wallpaperTint ?? this.wallpaperTint,
+      hover: hover ?? this.hover,
+      selectedChat: selectedChat ?? this.selectedChat,
+      inputFill: inputFill ?? this.inputFill,
+      hairline: hairline ?? this.hairline,
+      incomingBubble: incomingBubble ?? this.incomingBubble,
+      outgoingBubble: outgoingBubble ?? this.outgoingBubble,
+      outgoingBubbleAlt: outgoingBubbleAlt ?? this.outgoingBubbleAlt,
+      textPrimary: textPrimary ?? this.textPrimary,
+      textSubtle: textSubtle ?? this.textSubtle,
+      metaOutgoing: metaOutgoing ?? this.metaOutgoing,
+      accent: accent ?? this.accent,
+      datePill: datePill ?? this.datePill,
+      surfaceSheet: surfaceSheet ?? this.surfaceSheet,
+      onSelectedChat: onSelectedChat ?? this.onSelectedChat,
     );
   }
 
   @override
-  ChatBubbleColors lerp(ThemeExtension<ChatBubbleColors>? other, double t) {
-    if (other is! ChatBubbleColors) return this;
-    return ChatBubbleColors(
-      incoming: Color.lerp(incoming, other.incoming, t)!,
-      outgoing: Color.lerp(outgoing, other.outgoing, t)!,
-      rail: Color.lerp(rail, other.rail, t)!,
-      chatCanvas: Color.lerp(chatCanvas, other.chatCanvas, t)!,
-      surfaceAlt: Color.lerp(surfaceAlt, other.surfaceAlt, t)!,
-      subtleText: Color.lerp(subtleText, other.subtleText, t)!,
-      outgoingMeta: Color.lerp(outgoingMeta, other.outgoingMeta, t)!,
+  TonyColors lerp(ThemeExtension<TonyColors>? other, double t) {
+    if (other is! TonyColors) return this;
+    return TonyColors(
+      sidebar: Color.lerp(sidebar, other.sidebar, t)!,
+      header: Color.lerp(header, other.header, t)!,
+      canvas: Color.lerp(canvas, other.canvas, t)!,
+      wallpaperTint: Color.lerp(wallpaperTint, other.wallpaperTint, t)!,
+      hover: Color.lerp(hover, other.hover, t)!,
+      selectedChat: Color.lerp(selectedChat, other.selectedChat, t)!,
+      inputFill: Color.lerp(inputFill, other.inputFill, t)!,
+      hairline: Color.lerp(hairline, other.hairline, t)!,
+      incomingBubble: Color.lerp(incomingBubble, other.incomingBubble, t)!,
+      outgoingBubble: Color.lerp(outgoingBubble, other.outgoingBubble, t)!,
+      outgoingBubbleAlt:
+          Color.lerp(outgoingBubbleAlt, other.outgoingBubbleAlt, t)!,
+      textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
+      textSubtle: Color.lerp(textSubtle, other.textSubtle, t)!,
+      metaOutgoing: Color.lerp(metaOutgoing, other.metaOutgoing, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
+      datePill: Color.lerp(datePill, other.datePill, t)!,
+      surfaceSheet: Color.lerp(surfaceSheet, other.surfaceSheet, t)!,
+      onSelectedChat: Color.lerp(onSelectedChat, other.onSelectedChat, t)!,
     );
   }
 }

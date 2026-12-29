@@ -26,174 +26,227 @@ class ChatInfoDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = ChatBubbleColors.of(context);
+    final c = TonyColors.of(context);
     final links = viewModel.shareLinksFor(thread.id);
 
     return Container(
-      width: 290,
-      color: Theme.of(context).colorScheme.surface,
+      width: 300,
+      color: c.sidebar,
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+          Container(
+            height: 56,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: c.hairline)),
+            ),
             child: Row(
               children: [
+                const SizedBox(width: 6),
                 Text(
-                  'Chat Info',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  thread.isGroup ? 'Group Info' : 'Profile Info',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const Spacer(),
                 IconButton(
                   onPressed: onClose,
-                  icon: const Icon(Icons.close_rounded, size: 20),
+                  icon: Icon(Icons.close_rounded, color: c.textSubtle, size: 20),
                 ),
               ],
             ),
           ),
-          const Divider(height: 1),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(vertical: 20),
               children: [
                 Center(
                   child: UserAvatar(
                     name: thread.title,
                     color: thread.avatarColor,
-                    radius: 38,
+                    radius: 44,
                     isOnline: thread.isOnline,
                     isBot: thread.isBot,
                     isGroup: thread.isGroup,
+                    onlineBorderColor: c.sidebar,
                   ),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   thread.title,
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: c.textPrimary,
+                  ),
                 ),
+                const SizedBox(height: 2),
                 Text(
-                  thread.handle,
+                  thread.isBot
+                      ? 'bot · privacy mode ON'
+                      : thread.isGroup
+                          ? '${thread.memberCount ?? 0} members'
+                          : thread.isOnline
+                              ? 'online'
+                              : 'last seen recently',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: colors.subtleText, fontSize: 13),
+                  style: TextStyle(color: c.textSubtle, fontSize: 13),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 18),
+                Divider(height: 1, color: c.hairline),
+                _InfoRow(
+                  icon: Icons.alternate_email_rounded,
+                  title: thread.handle,
+                  subtitle: 'Username',
+                ),
                 if (thread.description.isNotEmpty)
-                  Text(
-                    thread.description,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13),
+                  _InfoRow(
+                    icon: Icons.info_outline_rounded,
+                    title: thread.description,
+                    subtitle: 'Bio',
                   ),
-                const SizedBox(height: 16),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(
-                              Icons.verified_user_rounded,
-                              size: 16,
-                              color: AppPalette.encrypted,
-                            ),
-                            SizedBox(width: 6),
-                            Text(
-                              'Safety Fingerprint',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        SelectableText(
-                          thread.safetyFingerprint,
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                _InfoRow(
+                  icon: Icons.timer_outlined,
+                  title: thread.disappearingTimer == null
+                      ? 'Off'
+                      : 'Auto-delete in ${_formatDuration(thread.disappearingTimer!)}',
+                  subtitle: 'Disappearing messages',
+                  onTap: onOpenShare,
                 ),
-                const SizedBox(height: 10),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.timer_outlined),
-                  title: const Text('Disappearing timer'),
-                  subtitle: Text(
-                    thread.disappearingTimer == null
-                        ? 'Off'
-                        : 'Auto-delete after ${_formatDuration(thread.disappearingTimer!)}',
-                  ),
-                  trailing: TextButton(
-                    onPressed: onOpenShare,
-                    child: const Text('Configure'),
-                  ),
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    thread.isPinned
-                        ? Icons.push_pin_rounded
-                        : Icons.push_pin_outlined,
-                  ),
-                  title: Text(thread.isPinned ? 'Unpin chat' : 'Pin chat'),
+                _InfoRow(
+                  icon: thread.isPinned
+                      ? Icons.push_pin_rounded
+                      : Icons.push_pin_outlined,
+                  title: thread.isPinned ? 'Pinned' : 'Pin chat',
+                  subtitle: 'Keep at top of list',
                   onTap: () => viewModel.togglePin(thread.id),
                 ),
-                const Divider(height: 24),
-                Text(
-                  'Recent Time-Based Shares (${links.length})',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12.5,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (links.isEmpty)
-                  Text(
-                    'No active links yet. Create an expiring invite or #key snapshot.',
-                    style: TextStyle(fontSize: 12.5, color: colors.subtleText),
-                  )
-                else
-                  for (final link in links.take(3))
-                    Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: Padding(
-                        padding: const EdgeInsets.all(10),
+                Divider(height: 20, color: c.hairline),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      SafetyIdenticon(
+                        fingerprint: thread.safetyFingerprint,
+                        size: 48,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              link.mode.name,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 11.5,
+                              'Encryption Key',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 2),
                             SelectableText(
-                              link.url,
-                              style: const TextStyle(
+                              thread.safetyFingerprint,
+                              style: TextStyle(
                                 fontFamily: 'monospace',
                                 fontSize: 11,
+                                color: c.textSubtle,
                               ),
                             ),
                           ],
                         ),
                       ),
+                    ],
+                  ),
+                ),
+                if (links.isNotEmpty) ...[
+                  Divider(height: 24, color: c.hairline),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      'Active share links',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: c.accent,
+                      ),
                     ),
+                  ),
+                  const SizedBox(height: 6),
+                  for (final link in links.take(3))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: c.inputFill,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: SelectableText(
+                          link.url,
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 11,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 20, color: c.textSubtle),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(fontSize: 14, color: c.textPrimary),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    subtitle,
+                    style: TextStyle(fontSize: 12, color: c.textSubtle),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -38,23 +38,28 @@ class _StickerGifPickerState extends State<StickerGifPicker>
 
   @override
   Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
     final filteredGifs = widget.gifPresets
         .where((g) => g.tag.toLowerCase().contains(_gifQuery.toLowerCase()))
         .toList();
 
     return Container(
-      height: 260,
+      height: 268,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+        color: c.sidebar,
+        border: Border(top: BorderSide(color: c.hairline)),
       ),
       child: Column(
         children: [
           TabBar(
             controller: _tabController,
+            indicatorColor: c.accent,
+            labelColor: c.accent,
+            unselectedLabelColor: c.textSubtle,
+            dividerColor: c.hairline,
             tabs: const [
-              Tab(text: 'Stickers'),
-              Tab(text: 'GIFs (Proxied)'),
+              Tab(height: 38, text: 'Stickers'),
+              Tab(height: 38, text: 'GIFs'),
             ],
           ),
           Expanded(
@@ -62,11 +67,11 @@ class _StickerGifPickerState extends State<StickerGifPicker>
               controller: _tabController,
               children: [
                 GridView.builder(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(10),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 74,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
+                    maxCrossAxisExtent: 68,
+                    mainAxisSpacing: 6,
+                    crossAxisSpacing: 6,
                   ),
                   itemCount: widget.stickers.length,
                   itemBuilder: (context, index) {
@@ -74,13 +79,8 @@ class _StickerGifPickerState extends State<StickerGifPicker>
                     return InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: () => widget.onStickerSelected(emoji),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: ChatBubbleColors.of(context).surfaceAlt,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(emoji, style: const TextStyle(fontSize: 32)),
+                      child: Center(
+                        child: Text(emoji, style: const TextStyle(fontSize: 34)),
                       ),
                     );
                   },
@@ -88,25 +88,42 @@ class _StickerGifPickerState extends State<StickerGifPicker>
                 Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-                      child: TextField(
-                        onChanged: (v) => setState(() => _gifQuery = v),
-                        decoration: const InputDecoration(
-                          hintText: 'Search GIFs via Rust privacy proxy…',
-                          prefixIcon: Icon(Icons.gif_box_outlined, size: 20),
-                          isDense: true,
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                      child: Container(
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: c.inputFill,
+                          borderRadius: BorderRadius.circular(17),
+                        ),
+                        child: TextField(
+                          onChanged: (v) => setState(() => _gifQuery = v),
+                          style: TextStyle(fontSize: 13.5, color: c.textPrimary),
+                          decoration: InputDecoration(
+                            hintText: 'Search GIFs (privacy-proxied)…',
+                            hintStyle:
+                                TextStyle(fontSize: 13, color: c.textSubtle),
+                            prefixIcon: Icon(
+                              Icons.search_rounded,
+                              size: 18,
+                              color: c.textSubtle,
+                            ),
+                            border: InputBorder.none,
+                            isDense: true,
+                            contentPadding:
+                                const EdgeInsets.symmetric(vertical: 8),
+                          ),
                         ),
                       ),
                     ),
                     Expanded(
                       child: GridView.builder(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(10),
                         gridDelegate:
                             const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 180,
-                          mainAxisExtent: 76,
-                          mainAxisSpacing: 8,
-                          crossAxisSpacing: 8,
+                          maxCrossAxisExtent: 170,
+                          mainAxisExtent: 74,
+                          mainAxisSpacing: 6,
+                          crossAxisSpacing: 6,
                         ),
                         itemCount: filteredGifs.length,
                         itemBuilder: (context, index) {
@@ -124,7 +141,8 @@ class _StickerGifPickerState extends State<StickerGifPicker>
                                 preset.tag.toUpperCase(),
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
                                   letterSpacing: 0.7,
                                 ),
                               ),
