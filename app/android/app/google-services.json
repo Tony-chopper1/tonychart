@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "630750548906-vaghogj4r2jr3dfj88jef9eqdkd65d64.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.tonychart.tonychart",
+            "certificate_hash": "7539713b775e2ce51cc428349a2581d006d5ebc8"
+          }
+        },
+        {
           "client_id": "630750548906-fq5qqdmcpa9tgsm9smq7mnck13qipd48.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -29,6 +37,13 @@
             {
               "client_id": "630750548906-fq5qqdmcpa9tgsm9smq7mnck13qipd48.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "630750548906-sb75or7b20ss3bns5oq5aj29005j8ed6.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.tonychart.tonychart"
+              }
             }
           ]
         }
