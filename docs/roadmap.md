@@ -24,8 +24,8 @@
   - Encrypted media blob upload/download API (`/api/media`), sticker pack manifest (`/api/stickers/packs`), and privacy-proxied GIF search (`/api/gifs/search`)
   - Bot feature removed per user request
 
-- **Phase 5 — Hidden & Privacy Features** (`next`)
-  - Real dual-key encrypted hidden vault & decoy inbox
-  - Anti-screenshot / privacy blur & shake/hotkey panic lock
-  - Scheduled & silent message delivery engine
-  - LSB/encrypted image steganography encoder & decoder
+- **Phase 5 — Hidden & Privacy Features** (`done`)
+  - Dual-key hashed hidden vault & decoy inbox (distinct real vs decoy 256-bit keys, constant-time verify, no plaintext PIN stored)
+  - Anti-screenshot lifecycle privacy blur (`WidgetsBindingObserver`) & `Ctrl+Shift+L` / `Cmd+Shift+L` instant panic lock
+  - Scheduled & silent message delivery engine (`server/src/scheduled.rs` + background Tokio dispatcher + client timer promotion)
+  - Real LSB/encrypted image steganography encoder & decoder (`app/lib/data/services/stego_service.dart`)

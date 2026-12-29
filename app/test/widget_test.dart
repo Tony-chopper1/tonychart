@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tonychart/data/services/e2ee_service.dart';
+import 'package:tonychart/data/services/stego_service.dart';
 import 'package:tonychart/domain/models/models.dart';
 import 'package:tonychart/main.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
@@ -254,5 +255,60 @@ void main() {
     final k2 = e2ee.generateSnapshotFragmentKey();
     expect(k1, isNot(k2));
     expect(k1.length, greaterThanOrEqualTo(42));
+  });
+
+  test('Dual-key vault derives distinct keys for real vs decoy PIN', () {
+    final vm = _signedInVm();
+    vm.setVaultPin('2580');
+    final realKey = vm.activeVaultKey;
+    expect(realKey, isNotNull);
+
+    vm.lockVault();
+    expect(vm.activeVaultKey, isNull);
+
+    expect(vm.unlockVaultWithPin('0000'), VaultState.decoyUnlocked);
+    final decoyKey = vm.activeVaultKey;
+    expect(decoyKey, isNotNull);
+    expect(decoyKey, isNot(realKey));
+
+    vm.triggerPanicLock();
+    expect(vm.panicLocked, isTrue);
+    expect(vm.vaultState, VaultState.locked);
+    expect(vm.activeVaultKey, isNull);
+  });
+
+  test('StegoService embeds, extracts, and rejects wrong passphrase or tampering',
+      () {
+    final stego = StegoService();
+    final carrier = StegoService.createCarrierRgba(64, 64);
+
+    final embedded = stego.embedMessage(
+      carrierRgba: carrier,
+      secretMessage: 'meet at midnight #vault',
+      passphrase: 'correct horse battery staple',
+    );
+    expect(embedded.length, carrier.length);
+
+    final revealed = stego.extractMessage(
+      stegoRgba: embedded,
+      passphrase: 'correct horse battery staple',
+    );
+    expect(revealed, 'meet at midnight #vault');
+
+    // Wrong passphrase rejected
+    expect(
+      () => stego.extractMessage(stegoRgba: embedded, passphrase: 'wrong'),
+      throwsA(isA<FormatException>()),
+    );
+
+    // Tampered RGB LSB rejected
+    embedded[0] ^= 1;
+    expect(
+      () => stego.extractMessage(
+        stegoRgba: embedded,
+        passphrase: 'correct horse battery staple',
+      ),
+      throwsA(isA<FormatException>()),
+    );
   });
 }
