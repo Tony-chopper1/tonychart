@@ -87,5 +87,21 @@ pub async fn connect_and_migrate(database_url: &str) -> Result<SqlitePool, sqlx:
     .execute(&pool)
     .await?;
 
+    sqlx::query(
+        r#"
+        CREATE TABLE IF NOT EXISTS encrypted_blobs (
+            blob_id TEXT PRIMARY KEY NOT NULL,
+            owner_id TEXT NOT NULL,
+            content_type TEXT NOT NULL,
+            ciphertext_b64 TEXT NOT NULL,
+            size_bytes INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        "#,
+    )
+    .execute(&pool)
+    .await?;
+
     Ok(pool)
 }

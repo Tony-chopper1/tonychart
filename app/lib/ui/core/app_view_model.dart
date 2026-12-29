@@ -337,6 +337,31 @@ class AppViewModel extends ChangeNotifier {
     }
   }
 
+  Future<List<({String tag, Color color})>> searchGifs(String query) async {
+    final fallback = _repository.gifPresets
+        .where((g) => g.tag.toLowerCase().contains(query.toLowerCase()))
+        .toList();
+    if (!_serverOnline && !_api.hasToken) return fallback;
+    try {
+      final rows = await _api.searchGifs(query);
+      return [
+        for (final row in rows)
+          (
+            tag: (row['tag'] as String?) ?? 'gif',
+            color: _parseHexColor((row['color_hex'] as String?) ?? '#5D7698'),
+          ),
+      ];
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  Color _parseHexColor(String hex) {
+    final cleaned = hex.replaceFirst('#', '');
+    final value = int.tryParse(cleaned.length == 6 ? 'FF$cleaned' : cleaned, radix: 16);
+    return Color(value ?? 0xFF5D7698);
+  }
+
   Future<void> revokeShareLink(String shareId) async {
     _repository.revokeShareLink(shareId);
     notifyListeners();

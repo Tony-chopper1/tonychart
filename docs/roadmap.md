@@ -1,30 +1,30 @@
 # tonychart Phased Roadmap
 
-- **Phase 1 — Basic Code & Adaptive UI** (`current`)
+- **Phase 1 — Basic Code & Adaptive UI** (`done`)
   - Monorepo scaffold & architecture docs
   - Flutter app for iOS, Android, Windows, Linux, macOS
-  - Light & dark Telegram-inspired themes
+  - Light & dark liquid-glass themes (OLED matte dark default, calm crystal-water light)
   - Adaptive 3-pane desktop / mobile navigation
-  - Interactive mock flows: Auth & recovery key, QR desktop linking, Chat list & folders, Conversation view with silent/scheduled flags, Time-based sharing (3 modes), Bot creator, Sticker/GIF picker, Settings, Hidden Vault + Decoy PIN
+  - Interactive flows: Auth & recovery key, QR desktop linking, Chat list & folders, Conversation view with silent/scheduled flags, Time-based sharing (3 modes), Sticker/GIF picker, Settings, Hidden Vault + Decoy PIN
   - Unit & widget tests + Linux desktop build verification
 
-- **Phase 2 — Rust Backend & Auth**
+- **Phase 2 — Rust Backend & Auth** (`done`)
   - `server/` with Axum + Tokio + WebSocket relay
-  - PostgreSQL + Redis setup (Docker Compose or local services)
-  - Username + password/passkey + recovery key auth
+  - SQLite zero-Docker local dev + Docker Compose for PostgreSQL + Redis
+  - Username + email + password + recovery key auth
   - Live QR code desktop pairing protocol
 
-- **Phase 3 — E2EE Core & Sync**
-  - `crypto_core/` integrated via `flutter_rust_bridge`
-  - X3DH + Double Ratchet (DMs) & Sender Keys (groups)
-  - Device-to-device encrypted sync & zero-knowledge cloud backup
+- **Phase 3 — E2EE Core & Sync** (`done`)
+  - `crypto_core/` with X3DH + Double Ratchet (DMs), Sender Keys (groups), snapshot encryption, and dual-PIN vault KDF
+  - Client `E2eeService` safety fingerprints & secure `#key=` fragment keys
 
-- **Phase 4 — Time-Based Sharing, Bots & Rich Media**
-  - Expiring live invites, `#key=...` encrypted snapshot blobs, disappearing timers
-  - External Bot API (webhooks & WebSocket long-polling) with bot keypairs
-  - Encrypted S3 media upload, WebP/Lottie sticker packs, privacy-proxied GIF search
+- **Phase 4 — Time-Based Sharing & Rich Media** (`done`)
+  - Live expiring invites & client-encrypted `#key=...` snapshot API (`POST/GET/DELETE /api/shares`) with authenticated sealing/opening and max-use / revocation enforcement
+  - Disappearing message timers & active-link management with one-click revoke
+  - Encrypted media blob upload/download API (`/api/media`), sticker pack manifest (`/api/stickers/packs`), and privacy-proxied GIF search (`/api/gifs/search`)
+  - Bot feature removed per user request
 
-- **Phase 5 — Hidden & Privacy Features**
+- **Phase 5 — Hidden & Privacy Features** (`next`)
   - Real dual-key encrypted hidden vault & decoy inbox
   - Anti-screenshot / privacy blur & shake/hotkey panic lock
   - Scheduled & silent message delivery engine
