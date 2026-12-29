@@ -36,6 +36,8 @@ class _ForwardMessageDialogState extends State<ForwardMessageDialog> {
   String _query = '';
 
   String _previewText(ChatMessage msg) => switch (msg.kind) {
+        MessageKind.image =>
+          msg.text.isNotEmpty ? 'Photo · ${msg.text}' : 'Photo',
         MessageKind.sticker => '${msg.stickerEmoji ?? '🔐'} Sticker',
         MessageKind.gif => 'GIF · ${msg.gifTag ?? 'animation'}',
         MessageKind.file => msg.attachmentName ?? msg.text,

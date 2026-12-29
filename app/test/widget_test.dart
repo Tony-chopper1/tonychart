@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tonychart/data/services/e2ee_service.dart';
@@ -310,5 +312,30 @@ void main() {
       ),
       throwsA(isA<FormatException>()),
     );
+  });
+
+  test('Uploading a regular image adds MessageKind.image and updates Media Images',
+      () async {
+    final vm = _signedInVm();
+    final samplePng = Uint8List.fromList([
+      137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
+    ]);
+
+    await vm.sendImageMessage(
+      chatId: 'c_maya',
+      fileName: 'vacation.png',
+      bytes: samplePng,
+      caption: 'Beach sunset',
+    );
+
+    final last = vm.messagesFor('c_maya').last;
+    expect(last.kind, MessageKind.image);
+    expect(last.isStegoHidden, isFalse);
+    expect(last.attachmentName, 'vacation.png');
+    expect(last.text, 'Beach sunset');
+    expect(last.imageBytes, samplePng);
+
+    final mediaImages = vm.mediaItemsFor(MediaCategory.images);
+    expect(mediaImages.any((m) => m.title == 'vacation.png'), isTrue);
   });
 }

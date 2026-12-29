@@ -367,7 +367,79 @@ class _MessageBubbleState extends State<MessageBubble> {
                   ),
                 ),
               ),
-            if (msg.kind == MessageKind.file) ...[
+            if (msg.kind == MessageKind.image && msg.imageBytes != null) ...[
+              GestureDetector(
+                onTap: () => showDialog<void>(
+                  context: context,
+                  builder: (ctx) => Dialog(
+                    backgroundColor: Colors.black87,
+                    insetPadding: const EdgeInsets.all(20),
+                    child: Stack(
+                      children: [
+                        InteractiveViewer(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Image.memory(
+                              msg.imageBytes!,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 8,
+                          top: 8,
+                          child: IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: 280,
+                      maxHeight: 260,
+                    ),
+                    child: Image.memory(
+                      msg.imageBytes!,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+              ),
+              if (msg.text.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  msg.text,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: isOut ? Colors.white : c.textPrimary,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 3),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Text(
+                    msg.mediaBlobId != null ? 'Uploaded · ' : '',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: isOut ? Colors.white70 : c.textSubtle,
+                    ),
+                  ),
+                  metaWidget,
+                ],
+              ),
+            ] else if (msg.kind == MessageKind.file) ...[
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(

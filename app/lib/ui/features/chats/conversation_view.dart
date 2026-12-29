@@ -1,5 +1,7 @@
+import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:tonychart/domain/models/models.dart';
@@ -61,6 +63,139 @@ class _ConversationViewState extends State<ConversationView> {
       _scheduledFor = null;
       _sendAsStego = false;
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  Future<void> _pickAndShareImage() async {
+    const typeGroup = XTypeGroup(
+      label: 'Images',
+      extensions: <String>['jpg', 'jpeg', 'png', 'webp', 'gif'],
+    );
+    final XFile? file;
+    try {
+      file = await openFile(acceptedTypeGroups: const [typeGroup]);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to open file picker here')),
+      );
+      return;
+    }
+    if (file == null || !mounted) return;
+
+    final bytes = await file.readAsBytes();
+    final fileName = file.name;
+    if (!mounted) return;
+
+    final caption = await _confirmImageUploadDialog(fileName, bytes);
+    if (caption == null || !mounted) return;
+
+    await widget.viewModel.sendImageMessage(
+      chatId: widget.thread.id,
+      fileName: fileName,
+      bytes: bytes,
+      caption: caption,
+    );
+    _scrollToBottom();
+  }
+
+  Future<String?> _confirmImageUploadDialog(
+    String fileName,
+    Uint8List bytes,
+  ) {
+    final c = TonyColors.of(context);
+    final captionCtrl = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => Dialog(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Share Image',
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w700,
+                    color: c.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  fileName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: c.textSubtle),
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxHeight: 220,
+                      minWidth: double.infinity,
+                    ),
+                    child: Image.memory(bytes, fit: BoxFit.cover),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: captionCtrl,
+                  style: TextStyle(fontSize: 13.5, color: c.textPrimary),
+                  decoration: InputDecoration(
+                    hintText: 'Add a caption (optional)…',
+                    hintStyle: TextStyle(color: c.textSubtle, fontSize: 13),
+                    filled: true,
+                    fillColor: c.inputFill,
+                    isDense: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: c.accent,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () =>
+                          Navigator.pop(ctx, captionCtrl.text.trim()),
+                      icon: const Icon(Icons.upload_rounded, size: 17),
+                      label: const Text('Send Photo'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ).whenComplete(captionCtrl.dispose);
+  }
+
+  void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
@@ -453,7 +588,9 @@ class _ConversationViewState extends State<ConversationView> {
                             size: 20,
                           ),
                           onSelected: (value) {
-                            if (value == 'silent') {
+                            if (value == 'image') {
+                              _pickAndShareImage();
+                            } else if (value == 'silent') {
                               setState(() => _sendSilent = !_sendSilent);
                             } else if (value == 'schedule') {
                               _pickSchedule();
@@ -464,6 +601,16 @@ class _ConversationViewState extends State<ConversationView> {
                             }
                           },
                           itemBuilder: (_) => [
+                            const PopupMenuItem(
+                              value: 'image',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.image_outlined, size: 18),
+                                  SizedBox(width: 10),
+                                  Text('Share image'),
+                                ],
+                              ),
+                            ),
                             PopupMenuItem(
                               value: 'silent',
                               child: Row(

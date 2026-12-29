@@ -1,8 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 enum ChatFolder { all, unread, personal, groups, hidden }
 
-enum MessageKind { text, sticker, gif, stegoImage, file }
+enum MessageKind { text, image, sticker, gif, stegoImage, file }
 
 enum MessageStatus { sending, sent, delivered, read, scheduled }
 
@@ -34,6 +36,8 @@ class ChatMessage {
     this.attachmentName,
     this.attachmentMeta,
     this.forwardedFrom,
+    this.imageBytes,
+    this.mediaBlobId,
   });
 
   final String id;
@@ -55,8 +59,14 @@ class ChatMessage {
   final String? attachmentName;
   final String? attachmentMeta;
   final String? forwardedFrom;
+  final Uint8List? imageBytes;
+  final String? mediaBlobId;
 
-  ChatMessage copyWith({Map<String, int>? reactions, MessageStatus? status}) {
+  ChatMessage copyWith({
+    Map<String, int>? reactions,
+    MessageStatus? status,
+    String? mediaBlobId,
+  }) {
     return ChatMessage(
       id: id,
       chatId: chatId,
@@ -77,6 +87,8 @@ class ChatMessage {
       attachmentName: attachmentName,
       attachmentMeta: attachmentMeta,
       forwardedFrom: forwardedFrom,
+      imageBytes: imageBytes,
+      mediaBlobId: mediaBlobId ?? this.mediaBlobId,
     );
   }
 }
@@ -192,6 +204,7 @@ class MediaItem {
     required this.accentColor,
     this.url,
     this.duration,
+    this.imageBytes,
   });
 
   final String id;
@@ -205,6 +218,7 @@ class MediaItem {
   final Color accentColor;
   final String? url;
   final String? duration;
+  final Uint8List? imageBytes;
 }
 
 @immutable
