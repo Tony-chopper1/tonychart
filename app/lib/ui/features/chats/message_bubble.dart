@@ -426,24 +426,9 @@ class _MessageBubbleState extends State<MessageBubble> {
                 ),
               ),
               const SizedBox(height: 6),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (msg.reactions.isNotEmpty) ...[
-                    for (final entry in msg.reactions.entries)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: _ReactionPill(
-                          emoji: entry.key,
-                          count: entry.value,
-                          isWarm: entry.key == '❤️' || entry.key == '🔥',
-                          onTap: () => widget.onReact(entry.key),
-                        ),
-                      ),
-                    const SizedBox(width: 14),
-                  ],
-                  metaWidget,
-                ],
+              Align(
+                alignment: Alignment.centerRight,
+                child: metaWidget,
               ),
             ],
           ],
@@ -488,11 +473,45 @@ class _MessageBubbleState extends State<MessageBubble> {
       ),
     );
 
+    final bubbleWithReactions = msg.reactions.isEmpty
+        ? bubbleBody
+        : Stack(
+            clipBehavior: Clip.none,
+            children: [
+              bubbleBody,
+              Positioned(
+                bottom: -11,
+                left: isOut ? null : 14,
+                right: isOut ? 14 : null,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final entry in msg.reactions.entries)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: _ReactionPill(
+                          emoji: entry.key,
+                          count: entry.value,
+                          isWarm: entry.key == '❤️' || entry.key == '🔥',
+                          onTap: () => widget.onReact(entry.key),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(22, topPad, 22, bottomPad),
+        padding: EdgeInsets.fromLTRB(
+          22,
+          topPad,
+          22,
+          msg.reactions.isNotEmpty ? bottomPad + 14 : bottomPad,
+        ),
         child: Row(
           mainAxisAlignment:
               isOut ? MainAxisAlignment.end : MainAxisAlignment.start,
@@ -504,7 +523,7 @@ class _MessageBubbleState extends State<MessageBubble> {
                 constraints: const BoxConstraints(maxWidth: 460),
                 child: GestureDetector(
                   onLongPress: widget.onReply,
-                  child: bubbleBody,
+                  child: bubbleWithReactions,
                 ),
               ),
             ),
