@@ -231,8 +231,8 @@ class _LiquidBubbleButtonState extends State<LiquidBubbleButton> {
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
     final br = BorderRadius.circular(widget.radius);
-    final start = widget.tintStart ?? c.selectedStart.withValues(alpha: 0.72);
-    final end = widget.tintEnd ?? c.selectedEnd.withValues(alpha: 0.86);
+    final start = widget.tintStart ?? c.selectedStart.withValues(alpha: 0.62);
+    final end = widget.tintEnd ?? c.selectedEnd.withValues(alpha: 0.80);
 
     final bubble = MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
@@ -243,9 +243,9 @@ class _LiquidBubbleButtonState extends State<LiquidBubbleButton> {
         onTapCancel: () => setState(() => _pressed = false),
         onTap: widget.onTap,
         child: AnimatedScale(
-          scale: _pressed ? 0.90 : (_hovered ? 1.05 : 1.0),
+          scale: _pressed ? 0.92 : (_hovered ? 1.04 : 1.0),
           duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOutBack,
+          curve: Curves.easeOutCubic,
           child: Container(
             width: widget.width,
             height: widget.height,
@@ -253,9 +253,9 @@ class _LiquidBubbleButtonState extends State<LiquidBubbleButton> {
               borderRadius: br,
               boxShadow: [
                 BoxShadow(
-                  color: end.withValues(alpha: _hovered ? 0.38 : 0.24),
+                  color: end.withValues(alpha: _hovered ? 0.34 : 0.22),
                   blurRadius: _hovered ? 18 : 12,
-                  offset: const Offset(0, 6),
+                  offset: const Offset(0, 5),
                 ),
               ],
             ),
@@ -266,71 +266,40 @@ class _LiquidBubbleButtonState extends State<LiquidBubbleButton> {
                   sigmaX: widget.blurSigma,
                   sigmaY: widget.blurSigma,
                 ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Tinted translucent liquid core
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: br,
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [start, end],
-                          ),
-                          border: widget.borderColor != null
-                              ? Border.all(
-                                  color: widget.borderColor!,
-                                  width: 1.2,
-                                )
-                              : null,
-                        ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: br,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [start, end],
+                    ),
+                    border: widget.borderColor != null
+                        ? Border.all(color: widget.borderColor!, width: 1.0)
+                        : null,
+                  ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: br,
+                      // Seamless soft liquid radial sheen — no boxy overlay strip
+                      gradient: RadialGradient(
+                        center: const Alignment(-0.55, -0.85),
+                        radius: 1.25,
+                        colors: [
+                          Colors.white.withValues(alpha: _hovered ? 0.30 : 0.20),
+                          Colors.white.withValues(alpha: 0.0),
+                        ],
                       ),
                     ),
-                    // Top curved specular droplet meniscus reflection
-                    Positioned(
-                      top: 2.5,
-                      left: widget.radius * 0.26,
-                      right: widget.radius * 0.26,
-                      height: (widget.height ?? 34) * 0.36,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(999),
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.white.withValues(alpha: 0.62),
-                                Colors.white.withValues(alpha: 0.04),
-                              ],
-                            ),
-                          ),
-                        ),
+                    child: Center(
+                      widthFactor: widget.width == null ? 1.0 : null,
+                      heightFactor: widget.height == null ? 1.0 : null,
+                      child: Padding(
+                        padding: widget.padding ?? EdgeInsets.zero,
+                        child: widget.child,
                       ),
                     ),
-                    // Bottom subtle inner bounce glow
-                    Positioned(
-                      bottom: 2,
-                      left: widget.radius * 0.34,
-                      right: widget.radius * 0.34,
-                      height: 4.5,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(999),
-                            color: Colors.white.withValues(alpha: 0.24),
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Crisp unblurred foreground icon / label
-                    Padding(
-                      padding: widget.padding ?? EdgeInsets.zero,
-                      child: widget.child,
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
