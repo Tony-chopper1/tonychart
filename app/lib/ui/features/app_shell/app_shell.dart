@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:tonychart/domain/models/models.dart';
 import 'package:tonychart/ui/core/app_theme.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
@@ -26,8 +27,33 @@ class TonyChartAppShell extends StatefulWidget {
   State<TonyChartAppShell> createState() => _TonyChartAppShellState();
 }
 
-class _TonyChartAppShellState extends State<TonyChartAppShell> {
+class _TonyChartAppShellState extends State<TonyChartAppShell>
+    with WidgetsBindingObserver {
   bool _mobileChatOpen = false;
+  bool _backgroundBlurred = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!widget.viewModel.antiScreenshotEnabled) return;
+    final shouldBlur = state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden;
+    if (_backgroundBlurred != shouldBlur && mounted) {
+      setState(() => _backgroundBlurred = shouldBlur);
+    }
+  }
 
   void _openShare(BuildContext context, ChatThread thread) {
     TimeShareDialog.show(context, thread: thread, viewModel: widget.viewModel);
@@ -50,23 +76,40 @@ class _TonyChartAppShellState extends State<TonyChartAppShell> {
           );
         }
 
-        final shell = LiquidBackdrop(
-          child: SafeArea(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                final isCompact = width < Breakpoints.compact;
+        final shell = CallbackShortcuts(
+          bindings: <ShortcutActivator, VoidCallback>{
+            const SingleActivator(
+              LogicalKeyboardKey.keyL,
+              control: true,
+              shift: true,
+            ): vm.triggerPanicLock,
+            const SingleActivator(
+              LogicalKeyboardKey.keyL,
+              meta: true,
+              shift: true,
+            ): vm.triggerPanicLock,
+          },
+          child: Focus(
+            autofocus: true,
+            child: LiquidBackdrop(
+              child: SafeArea(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final width = constraints.maxWidth;
+                    final isCompact = width < Breakpoints.compact;
 
-                if (isCompact) {
-                  return _buildCompactBody(context, vm);
-                }
-                return _buildDesktopBody(context, vm, width);
-              },
+                    if (isCompact) {
+                      return _buildCompactBody(context, vm);
+                    }
+                    return _buildDesktopBody(context, vm, width);
+                  },
+                ),
+              ),
             ),
           ),
         );
 
-        if (!vm.privacyBlurEnabled) return shell;
+        if (!vm.privacyBlurEnabled && !_backgroundBlurred) return shell;
 
         return Stack(
           children: [
