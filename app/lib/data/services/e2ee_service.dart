@@ -133,4 +133,30 @@ class E2eeService {
     final input = 'tonychart-vault-v1::$accountScope::$pin';
     return sha256.convert(utf8.encode(input)).toString();
   }
+
+  /// Derives a distinct 256-bit URL-safe base64 vault encryption key for real vs
+  /// decoy partitions so the two partitions are cryptographically isolated.
+  String deriveVaultKey({
+    required String pin,
+    required String accountScope,
+    required bool isDecoy,
+  }) {
+    final domain = isDecoy ? 'decoy' : 'real';
+    final digest = sha256
+        .convert(utf8.encode('tonychart-vault-key-v1::$domain::$accountScope::$pin'))
+        .bytes;
+    return base64UrlEncode(digest).replaceAll('=', '');
+  }
+
+  /// Constant-time string equality check for PIN hash comparisons.
+  bool constantTimeEquals(String a, String b) {
+    final ab = utf8.encode(a);
+    final bb = utf8.encode(b);
+    if (ab.length != bb.length) return false;
+    var diff = 0;
+    for (var i = 0; i < ab.length; i++) {
+      diff |= ab[i] ^ bb[i];
+    }
+    return diff == 0;
+  }
 }

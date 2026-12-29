@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:tonychart/data/repositories/chat_repository.dart';
 import 'package:tonychart/data/services/api_client.dart';
+import 'package:tonychart/data/services/e2ee_service.dart';
 import 'package:tonychart/domain/models/models.dart';
 
 enum AppSection { chats, media, qrLink, vault, settings }
@@ -12,15 +13,19 @@ class AppViewModel extends ChangeNotifier {
   AppViewModel({
     ChatRepository? repository,
     TonyChartApiClient? apiClient,
+    E2eeService? e2eeService,
   })  : _repository = repository ?? ChatRepository(),
-        _api = apiClient ?? TonyChartApiClient() {
+        _api = apiClient ?? TonyChartApiClient(),
+        _e2ee = e2eeService ?? E2eeService() {
     _recoveryPhrase = _repository.generateMockRecoveryKey();
     _selectedChatId = 'c_maya';
   }
 
   final ChatRepository _repository;
   final TonyChartApiClient _api;
+  final E2eeService _e2ee;
   StreamSubscription<Map<String, dynamic>>? _wsSub;
+  final List<Timer> _scheduledTimers = [];
 
   // Session & auth (show Sign Up / Log In screen first on launch)
   bool _isAuthenticated = false;
@@ -50,8 +55,9 @@ class AppViewModel extends ChangeNotifier {
     ),
   ];
 
-  // Hidden Vault (one-time 4-digit PIN setup before first unlock)
-  String? _vaultPin;
+  // Hidden Vault (dual-key: only hashed PIN stored; distinct real vs decoy keys)
+  String? _vaultPinHash;
+  String? _activeVaultKey;
   VaultState _vaultState = VaultState.locked;
 
   // UI state (OLED Dark Glass by default)
@@ -79,7 +85,8 @@ class AppViewModel extends ChangeNotifier {
   String get currentBio => _currentBio;
   String get recoveryPhrase => _recoveryPhrase;
   List<RecentAccount> get recentAccounts => List.unmodifiable(_recentAccounts);
-  bool get hasVaultPin => _vaultPin != null && _vaultPin!.length == 4;
+  bool get hasVaultPin => _vaultPinHash != null;
+  String? get activeVaultKey => _activeVaultKey;
   ThemeMode get themeMode => _themeMode;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
   AppSection get activeSection => _activeSection;
@@ -544,6 +551,7 @@ class AppViewModel extends ChangeNotifier {
   void triggerPanicLock() {
     _panicLocked = true;
     _vaultState = VaultState.locked;
+    _activeVaultKey = null;
     notifyListeners();
   }
 
@@ -570,20 +578,33 @@ class AppViewModel extends ChangeNotifier {
     );
   }
 
-  /// Sets the user's one-time 4-digit private chat PIN and unlocks the vault.
+  /// Sets the user's one-time 4-digit private chat PIN (stored strictly as a
+  /// domain-separated SHA-256 hash) and derives the isolated real vault key.
   void setVaultPin(String pin) {
     if (pin.length != 4) return;
-    _vaultPin = pin;
+    _vaultPinHash = _e2ee.hashVaultPin(pin, _currentUsername);
+    _activeVaultKey = _e2ee.deriveVaultKey(
+      pin: pin,
+      accountScope: _currentUsername,
+      isDecoy: false,
+    );
     _vaultState = VaultState.realUnlocked;
     _selectedChatId = visibleThreads.firstOrNull?.id;
     _activeSection = AppSection.chats;
     notifyListeners();
   }
 
-  /// Unlocks private chat using the user's configured 4-digit PIN (0000 = decoy).
+  /// Unlocks private chat using constant-time hash verification (0000 = decoy).
+  /// Derives cryptographically distinct keys for real vs decoy partitions.
   VaultState unlockVaultWithPin(String pin) {
-    final configured = _vaultPin;
-    if (configured != null && pin == configured) {
+    final storedHash = _vaultPinHash;
+    final candidateHash = _e2ee.hashVaultPin(pin, _currentUsername);
+    if (storedHash != null && _e2ee.constantTimeEquals(candidateHash, storedHash)) {
+      _activeVaultKey = _e2ee.deriveVaultKey(
+        pin: pin,
+        accountScope: _currentUsername,
+        isDecoy: false,
+      );
       _vaultState = VaultState.realUnlocked;
       final first = visibleThreads.firstOrNull;
       _selectedChatId = first?.id;
@@ -592,6 +613,11 @@ class AppViewModel extends ChangeNotifier {
       return _vaultState;
     }
     if (pin == '0000') {
+      _activeVaultKey = _e2ee.deriveVaultKey(
+        pin: pin,
+        accountScope: _currentUsername,
+        isDecoy: true,
+      );
       _vaultState = VaultState.decoyUnlocked;
       final first = visibleThreads.firstOrNull;
       _selectedChatId = first?.id;
@@ -604,6 +630,7 @@ class AppViewModel extends ChangeNotifier {
 
   void lockVault() {
     _vaultState = VaultState.locked;
+    _activeVaultKey = null;
     _selectedChatId = visibleThreads.firstOrNull?.id;
     notifyListeners();
   }
@@ -683,6 +710,10 @@ class AppViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    for (final timer in _scheduledTimers) {
+      timer.cancel();
+    }
+    _scheduledTimers.clear();
     _wsSub?.cancel();
     _api.dispose();
     super.dispose();
