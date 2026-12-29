@@ -122,4 +122,13 @@ void main() {
     expect(coreLast.text, original.text);
     expect(coreLast.forwardedFrom, 'Maya Lin');
   });
+
+  test('Selecting Bots section switches filter pill folder to Bots', () {
+    final vm = AppViewModel();
+    expect(vm.activeFolder, ChatFolder.all);
+
+    vm.setSection(AppSection.bots);
+    expect(vm.activeFolder, ChatFolder.bots);
+    expect(vm.visibleThreads.every((t) => t.isBot), isTrue);
+  });
 }

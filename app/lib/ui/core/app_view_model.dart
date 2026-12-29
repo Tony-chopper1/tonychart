@@ -112,6 +112,9 @@ class AppViewModel extends ChangeNotifier {
 
   void setSection(AppSection section) {
     _activeSection = section;
+    if (section == AppSection.bots) {
+      _activeFolder = ChatFolder.bots;
+    }
     notifyListeners();
   }
 
