@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
@@ -21,6 +22,98 @@ class E2eeService {
     final bytes =
         List<int>.generate(byteLength, (_) => _secureRandom.nextInt(256));
     return base64UrlEncode(bytes).replaceAll('=', '');
+  }
+
+  /// Encrypts and authenticates a snapshot payload using the 256-bit `#key=`
+  /// fragment key (SHA-256 counter keystream + HMAC-SHA256 tag).
+  /// Server only ever stores the returned base64url envelope (`nonce || ct || tag`).
+  String sealSnapshot(String plaintext, String keyBase64Url) {
+    final key = _decodeKey(keyBase64Url);
+    final encKey = _deriveSubkey(key, 'tonychart-snap-enc-v1');
+    final macKey = _deriveSubkey(key, 'tonychart-snap-mac-v1');
+    final nonce =
+        Uint8List.fromList(List<int>.generate(16, (_) => _secureRandom.nextInt(256)));
+    final ptBytes = Uint8List.fromList(utf8.encode(plaintext));
+    final ctBytes = _xorKeystream(ptBytes, encKey, nonce);
+
+    final macInput = Uint8List(nonce.length + ctBytes.length)
+      ..setAll(0, nonce)
+      ..setAll(nonce.length, ctBytes);
+    final tag = Uint8List.fromList(Hmac(sha256, macKey).convert(macInput).bytes);
+
+    final out = Uint8List(nonce.length + ctBytes.length + tag.length)
+      ..setAll(0, nonce)
+      ..setAll(nonce.length, ctBytes)
+      ..setAll(nonce.length + ctBytes.length, tag);
+    return base64UrlEncode(out).replaceAll('=', '');
+  }
+
+  /// Verifies HMAC-SHA256 and decrypts a snapshot envelope produced by [sealSnapshot].
+  /// Throws [FormatException] if the key is wrong or the ciphertext was tampered with.
+  String openSnapshot(String envelope, String keyBase64Url) {
+    final normalized = base64Url.normalize(envelope.trim());
+    final raw = base64Url.decode(normalized);
+    if (raw.length < 48) {
+      throw const FormatException('Invalid encrypted snapshot envelope');
+    }
+
+    final key = _decodeKey(keyBase64Url);
+    final encKey = _deriveSubkey(key, 'tonychart-snap-enc-v1');
+    final macKey = _deriveSubkey(key, 'tonychart-snap-mac-v1');
+
+    final nonce = Uint8List.sublistView(raw, 0, 16);
+    final ctBytes = Uint8List.sublistView(raw, 16, raw.length - 32);
+    final receivedTag = Uint8List.sublistView(raw, raw.length - 32);
+
+    final macInput = Uint8List(nonce.length + ctBytes.length)
+      ..setAll(0, nonce)
+      ..setAll(nonce.length, ctBytes);
+    final expectedTag = Hmac(sha256, macKey).convert(macInput).bytes;
+
+    var diff = 0;
+    for (var i = 0; i < expectedTag.length; i++) {
+      diff |= receivedTag[i] ^ expectedTag[i];
+    }
+    if (diff != 0) {
+      throw const FormatException('Snapshot authentication failed');
+    }
+
+    final ptBytes = _xorKeystream(ctBytes, encKey, nonce);
+    return utf8.decode(ptBytes);
+  }
+
+  Uint8List _decodeKey(String keyBase64Url) {
+    final normalized = base64Url.normalize(keyBase64Url.trim());
+    final bytes = base64Url.decode(normalized);
+    if (bytes.length != 32) {
+      throw const FormatException('Snapshot key must be 32 bytes (256 bits)');
+    }
+    return Uint8List.fromList(bytes);
+  }
+
+  Uint8List _deriveSubkey(Uint8List masterKey, String label) {
+    return Uint8List.fromList(
+      Hmac(sha256, masterKey).convert(utf8.encode(label)).bytes,
+    );
+  }
+
+  Uint8List _xorKeystream(Uint8List input, Uint8List encKey, Uint8List nonce) {
+    final output = Uint8List(input.length);
+    var offset = 0;
+    var counter = 0;
+    while (offset < input.length) {
+      final ctrBytes = ByteData(4)..setUint32(0, counter);
+      final blockInput = Uint8List(nonce.length + 4)
+        ..setAll(0, nonce)
+        ..setAll(nonce.length, ctrBytes.buffer.asUint8List());
+      final keystream = Hmac(sha256, encKey).convert(blockInput).bytes;
+      for (var i = 0; i < keystream.length && offset < input.length; i++) {
+        output[offset] = input[offset] ^ keystream[i];
+        offset++;
+      }
+      counter++;
+    }
+    return output;
   }
 
   /// Symmetric numeric safety fingerprint matching `IdentityKeyPair::safety_fingerprint`.

@@ -149,6 +149,52 @@ class TonyChartApiClient {
     return _decode(res);
   }
 
+  // --- Phase 4: Time-based shares & encrypted snapshots ---
+
+  Future<Map<String, dynamic>> createShare({
+    required String chatId,
+    required String mode,
+    required int ttlSeconds,
+    int? maxUses,
+    String? ciphertext,
+  }) async {
+    final res = await _http.post(
+      _uri('/api/shares'),
+      headers: _headers(auth: true),
+      body: jsonEncode({
+        'chat_id': chatId,
+        'mode': mode,
+        'ttl_seconds': ttlSeconds,
+        'max_uses': ?maxUses,
+        'ciphertext': ?ciphertext,
+      }),
+    );
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> getShare(String token) async {
+    final res = await _http.get(_uri('/api/shares/$token'));
+    return _decode(res);
+  }
+
+  Future<List<Map<String, dynamic>>> listChatShares(String chatId) async {
+    final res = await _http.get(
+      _uri('/api/chats/$chatId/shares'),
+      headers: _headers(auth: true),
+    );
+    final body = _decode(res);
+    return (body['shares'] as List<dynamic>)
+        .cast<Map<String, dynamic>>();
+  }
+
+  Future<void> revokeShare(String token) async {
+    final res = await _http.delete(
+      _uri('/api/shares/$token'),
+      headers: _headers(auth: true),
+    );
+    _decode(res);
+  }
+
   Stream<Map<String, dynamic>> connectWebSocket() {
     disconnectWebSocket();
     final wsBase = baseUrl.replaceFirst(RegExp(r'^http'), 'ws');

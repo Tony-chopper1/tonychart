@@ -285,6 +285,75 @@ class AppViewModel extends ChangeNotifier {
     return record;
   }
 
+  /// Publishes a live invite or client-encrypted `#key=` snapshot to the Rust
+  /// server when online, falling back seamlessly to local generation offline.
+  Future<ShareLinkRecord> createShareLinkLive({
+    required String chatId,
+    required ShareMode mode,
+    required Duration ttl,
+    int? maxUses,
+  }) async {
+    if (mode == ShareMode.disappearingTimer) {
+      setDisappearingTimer(chatId, ttl);
+    }
+    if (!_api.hasToken || mode == ShareMode.disappearingTimer) {
+      return createShareLink(
+        chatId: chatId,
+        mode: mode,
+        ttl: ttl,
+        maxUses: maxUses,
+      );
+    }
+    try {
+      final fragmentKey = mode == ShareMode.readOnlySnapshot
+          ? _repository.generateSnapshotKey()
+          : null;
+      final ciphertext = (mode == ShareMode.readOnlySnapshot && fragmentKey != null)
+          ? _repository.sealChatSnapshot(chatId, fragmentKey)
+          : null;
+      final modeStr = mode == ShareMode.liveInvite
+          ? 'live_invite'
+          : 'read_only_snapshot';
+      final res = await _api.createShare(
+        chatId: chatId,
+        mode: modeStr,
+        ttlSeconds: ttl.inSeconds,
+        maxUses: maxUses,
+        ciphertext: ciphertext,
+      );
+      final token = res['token'] as String?;
+      final record = _repository.createShareLink(
+        chatId: chatId,
+        mode: mode,
+        ttl: ttl,
+        maxUses: maxUses,
+        serverToken: token,
+        fragmentKey: fragmentKey,
+      );
+      notifyListeners();
+      return record;
+    } catch (_) {
+      return createShareLink(
+        chatId: chatId,
+        mode: mode,
+        ttl: ttl,
+        maxUses: maxUses,
+      );
+    }
+  }
+
+  Future<void> revokeShareLink(String shareId) async {
+    _repository.revokeShareLink(shareId);
+    notifyListeners();
+    if (_api.hasToken) {
+      try {
+        await _api.revokeShare(shareId);
+      } catch (_) {
+        // Already removed locally.
+      }
+    }
+  }
+
   BotProfile createBot({
     required String displayName,
     required String username,

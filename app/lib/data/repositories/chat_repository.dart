@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -190,14 +191,38 @@ class ChatRepository {
   List<ShareLinkRecord> getShareLinks(String chatId) =>
       _shareLinks.where((s) => s.chatId == chatId).toList().reversed.toList();
 
+  /// Serializes and client-encrypts a chat's messages into an opaque snapshot envelope.
+  /// The decryption key is never sent to the server (stays in the URL `#key=` fragment).
+  String sealChatSnapshot(String chatId, String keyBase64Url) {
+    final msgs = _messagesByChat[chatId] ?? const <ChatMessage>[];
+    final payload = jsonEncode({
+      'chat_id': chatId,
+      'exported_at': DateTime.now().toIso8601String(),
+      'messages': [
+        for (final m in msgs)
+          {
+            'sender': m.senderName,
+            'text': m.text,
+            'at': m.timestamp.toIso8601String(),
+            'kind': m.kind.name,
+          },
+      ],
+    });
+    return _e2ee.sealSnapshot(payload, keyBase64Url);
+  }
+
+  String generateSnapshotKey() => _e2ee.generateSnapshotFragmentKey();
+
   ShareLinkRecord createShareLink({
     required String chatId,
     required ShareMode mode,
     required Duration ttl,
     int? maxUses,
+    String? serverToken,
+    String? fragmentKey,
   }) {
-    final token = _e2ee.generateShareToken();
-    final keyFrag = _e2ee.generateSnapshotFragmentKey();
+    final token = serverToken ?? _e2ee.generateShareToken();
+    final keyFrag = fragmentKey ?? _e2ee.generateSnapshotFragmentKey();
     final url = switch (mode) {
       ShareMode.liveInvite => 'https://tonychart.app/j/$token',
       ShareMode.readOnlySnapshot =>
@@ -205,7 +230,7 @@ class ChatRepository {
       ShareMode.disappearingTimer => 'timer://${ttl.inSeconds}s/$chatId',
     };
     final record = ShareLinkRecord(
-      id: 'sh_${DateTime.now().microsecondsSinceEpoch}',
+      id: token,
       chatId: chatId,
       mode: mode,
       url: url,
@@ -214,6 +239,10 @@ class ChatRepository {
     );
     _shareLinks.add(record);
     return record;
+  }
+
+  void revokeShareLink(String id) {
+    _shareLinks.removeWhere((s) => s.id == id);
   }
 
   List<LinkedDevice> getDevices() => List.unmodifiable(_devices);

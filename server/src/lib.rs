@@ -5,6 +5,7 @@ pub mod devices;
 pub mod error;
 pub mod messages;
 pub mod pairing;
+pub mod shares;
 pub mod state;
 pub mod ws;
 
@@ -38,6 +39,9 @@ pub fn build_app(state: AppState) -> Router {
         .route("/api/devices", get(devices::list_devices))
         .route("/api/devices/{id}", delete(devices::delete_device))
         .route("/api/messages/{chat_id}", get(messages::list_messages))
+        .route("/api/shares", post(shares::create_share))
+        .route("/api/shares/{token}", get(shares::get_share).delete(shares::revoke_share))
+        .route("/api/chats/{chat_id}/shares", get(shares::list_chat_shares))
         .route("/api/ws", get(ws::ws_handler))
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())

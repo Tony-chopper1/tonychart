@@ -34,15 +34,29 @@ class _TimeShareDialogState extends State<TimeShareDialog> {
   Duration _ttl = const Duration(hours: 24);
   int? _maxUses = 1;
   ShareLinkRecord? _generated;
+  bool _submitting = false;
 
-  void _generate() {
-    final record = widget.viewModel.createShareLink(
+  Future<void> _generate() async {
+    setState(() => _submitting = true);
+    final record = await widget.viewModel.createShareLinkLive(
       chatId: widget.thread.id,
       mode: _mode,
       ttl: _ttl,
       maxUses: _mode == ShareMode.liveInvite ? _maxUses : null,
     );
-    setState(() => _generated = record);
+    if (!mounted) return;
+    setState(() {
+      _generated = record;
+      _submitting = false;
+    });
+  }
+
+  String _formatRemaining(DateTime expiresAt) {
+    final diff = expiresAt.difference(DateTime.now());
+    if (diff.isNegative) return 'expired';
+    if (diff.inDays >= 1) return '${diff.inDays}d left';
+    if (diff.inHours >= 1) return '${diff.inHours}h left';
+    return '${diff.inMinutes.clamp(1, 59)}m left';
   }
 
   @override
@@ -241,14 +255,90 @@ class _TimeShareDialogState extends State<TimeShareDialog> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: _generate,
+                    onPressed: _submitting ? null : _generate,
                     child: Text(
-                      _mode == ShareMode.disappearingTimer
-                          ? 'Apply Timer'
-                          : 'Generate Link',
+                      _submitting
+                          ? 'Encrypting…'
+                          : (_mode == ShareMode.disappearingTimer
+                              ? 'Apply Timer'
+                              : 'Generate Link'),
                     ),
                   ),
                 ],
+              ),
+              Builder(
+                builder: (context) {
+                  final activeLinks = widget.viewModel
+                      .shareLinksFor(widget.thread.id)
+                      .where((s) => s.mode != ShareMode.disappearingTimer)
+                      .take(3)
+                      .toList();
+                  if (activeLinks.isEmpty) return const SizedBox.shrink();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 14),
+                      Divider(height: 1, color: c.hairline),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Active links',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: c.textSubtle,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      for (final link in activeLinks)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Row(
+                            children: [
+                              Icon(
+                                link.mode == ShareMode.readOnlySnapshot
+                                    ? Icons.lock_outline_rounded
+                                    : Icons.link_rounded,
+                                size: 14,
+                                color: c.textSubtle,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  '${link.mode == ShareMode.readOnlySnapshot ? 'Snapshot' : 'Invite'} · ${_formatRemaining(link.expiresAt)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: c.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  foregroundColor: AppPalette.red,
+                                ),
+                                onPressed: () async {
+                                  await widget.viewModel
+                                      .revokeShareLink(link.id);
+                                  if (!mounted) return;
+                                  setState(() {
+                                    if (_generated?.id == link.id) {
+                                      _generated = null;
+                                    }
+                                  });
+                                },
+                                child: const Text(
+                                  'Revoke',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             ],
           ),
