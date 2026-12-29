@@ -67,5 +67,25 @@ pub async fn connect_and_migrate(database_url: &str) -> Result<SqlitePool, sqlx:
     .execute(&pool)
     .await?;
 
+    sqlx::query(
+        r#"
+        CREATE TABLE IF NOT EXISTS share_links (
+            token TEXT PRIMARY KEY NOT NULL,
+            chat_id TEXT NOT NULL,
+            creator_id TEXT NOT NULL,
+            mode TEXT NOT NULL,
+            ciphertext TEXT,
+            max_uses INTEGER,
+            uses_count INTEGER NOT NULL DEFAULT 0,
+            revoked INTEGER NOT NULL DEFAULT 0,
+            expires_at TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (creator_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        "#,
+    )
+    .execute(&pool)
+    .await?;
+
     Ok(pool)
 }
