@@ -3,6 +3,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:tonychart/ui/core/app_theme.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
 import 'package:tonychart/ui/core/shared_widgets.dart';
+import 'package:tonychart/ui/features/auth/google_account_picker_dialog.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.viewModel});
@@ -85,17 +86,26 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  void _continueWithGoogle() {
+  Future<void> _continueWithGoogle() async {
     final username = _usernameController.text.trim();
     if (_isSignUp && username.isEmpty) {
-      setState(() => _statusMessage = 'Enter a username first to continue with Google.');
+      setState(
+        () => _statusMessage = 'Enter a username first to continue with Google.',
+      );
       return;
     }
-    widget.viewModel.signInWithGoogle(
-      username: username.isNotEmpty ? username : 'google_user',
-      email: _emailController.text.trim().isEmpty
-          ? null
-          : _emailController.text.trim(),
+
+    final chosen = await GoogleAccountPickerDialog.show(context);
+    if (chosen == null || !mounted) return;
+
+    final resolvedUsername = username.isNotEmpty
+        ? username
+        : chosen.email.split('@').first;
+    widget.viewModel.signIn(
+      resolvedUsername,
+      email: chosen.email,
+      displayName: chosen.displayName,
+      provider: 'google',
     );
   }
 

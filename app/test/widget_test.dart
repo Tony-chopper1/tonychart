@@ -28,6 +28,34 @@ void main() {
     expect(find.text('Recently logged in'), findsOneWidget);
   });
 
+  testWidgets('Tapping Google Sign-Up opens account chooser instead of auto-login',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final vm = AppViewModel();
+    await tester.pumpWidget(TonyChartApp(viewModel: vm));
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Enter username'),
+      'tony_dev',
+    );
+    await tester.tap(find.text('Sign up with Google'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Must show chooser dialog and NOT log in automatically!
+    expect(vm.isAuthenticated, isFalse);
+    expect(find.text('Choose a Google account'), findsOneWidget);
+    expect(find.text('Use another account'), findsOneWidget);
+
+    await tester.tap(find.text('chopper282007@gmail.com'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(vm.isAuthenticated, isTrue);
+    expect(vm.currentUsername, '@tony_dev');
+    expect(vm.currentEmail, 'chopper282007@gmail.com');
+  });
+
   testWidgets('Desktop layout renders floating liquid-glass 3-panel shell',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
