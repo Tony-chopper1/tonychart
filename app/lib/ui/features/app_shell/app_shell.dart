@@ -519,8 +519,8 @@ class _FrostedCapsuleSurface extends StatelessWidget {
                 end: Alignment.bottomRight,
                 colors: c.isDark
                     ? [
-                        const Color(0xFF151518).withValues(alpha: 0.72),
-                        const Color(0xFF0A0A0D).withValues(alpha: 0.62),
+                        Colors.white.withValues(alpha: 0.11),
+                        const Color(0xFF0A0A0D).withValues(alpha: 0.40),
                       ]
                     : [
                         Colors.white.withValues(alpha: 0.48),

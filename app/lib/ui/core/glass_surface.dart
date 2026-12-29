@@ -68,10 +68,13 @@ class _OrbBackdropPainter extends CustomPainter {
     }
 
     if (isDark) {
-      // Pure OLED black base with ultra-subtle neutral matte depth glow
-      drawOrb(const Alignment(-0.85, -0.8), 0.78, const Color(0xFF1E1E24), 0.36);
-      drawOrb(const Alignment(0.20, -0.60), 0.65, const Color(0xFF16161B), 0.28);
-      drawOrb(const Alignment(0.78, 0.75), 0.76, const Color(0xFF1B1B20), 0.32);
+      // Pure OLED black base with soft luminous smoky-silver mist orbs
+      // so the transparent frosted blur effect visibly glows through panels
+      drawOrb(const Alignment(-0.82, -0.78), 0.72, const Color(0xFF3E424D), 0.42);
+      drawOrb(const Alignment(0.12, -0.68), 0.62, const Color(0xFF2D313A), 0.34);
+      drawOrb(const Alignment(-0.48, 0.86), 0.68, const Color(0xFF353842), 0.32);
+      drawOrb(const Alignment(0.76, 0.72), 0.72, const Color(0xFF454854), 0.36);
+      drawOrb(const Alignment(0.88, -0.22), 0.50, const Color(0xFF333640), 0.30);
     } else {
       drawOrb(const Alignment(-0.88, -0.82), 0.82, const Color(0xFF9BA8F8), 0.72);
       drawOrb(const Alignment(0.05, -0.68), 0.70, const Color(0xFF8FD3F4), 0.62);
@@ -136,8 +139,8 @@ class GlassPanel extends StatelessWidget {
                       end: Alignment.bottomRight,
                       colors: c.isDark
                           ? [
-                              c.panelBg.withValues(alpha: 0.44),
-                              c.panelBg.withValues(alpha: 0.30),
+                              Colors.white.withValues(alpha: 0.08),
+                              c.panelBg.withValues(alpha: 0.26),
                             ]
                           : [
                               Colors.white.withValues(alpha: 0.44),
