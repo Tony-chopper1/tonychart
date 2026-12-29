@@ -50,6 +50,7 @@ class TonyChartApiClient {
   Future<Map<String, dynamic>> register({
     required String username,
     required String password,
+    String? email,
     String? displayName,
     String deviceName = 'TonyChart Desktop',
     String platform = 'Desktop',
@@ -60,6 +61,7 @@ class TonyChartApiClient {
       body: jsonEncode({
         'username': username,
         'password': password,
+        'email': email,
         'display_name': displayName,
         'device_name': deviceName,
         'platform': platform,

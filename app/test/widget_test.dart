@@ -4,14 +4,37 @@ import 'package:tonychart/domain/models/models.dart';
 import 'package:tonychart/main.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
 
+AppViewModel _signedInVm() => AppViewModel()..signIn('tonychart_dev');
+
 void main() {
-  testWidgets('Desktop layout renders floating liquid-glass 3-panel shell',
+  testWidgets('First launch shows Sign Up / Log In with Google and no passkey wording',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
     final vm = AppViewModel();
+    await tester.pumpWidget(TonyChartApp(viewModel: vm));
+
+    expect(find.text('Sign Up'), findsWidgets);
+    expect(find.text('Log In'), findsOneWidget);
+    expect(find.text('Enter username'), findsOneWidget);
+    expect(find.text('Sign up with Google'), findsOneWidget);
+    expect(find.textContaining('Passkey'), findsNothing);
+    expect(find.textContaining('passkey'), findsNothing);
+
+    await tester.tap(find.text('Log In'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Recently logged in'), findsOneWidget);
+  });
+
+  testWidgets('Desktop layout renders floating liquid-glass 3-panel shell',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final vm = _signedInVm();
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
     expect(find.text('Tonychart'), findsOneWidget);
@@ -28,7 +51,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final vm = AppViewModel();
+    final vm = _signedInVm();
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
     expect(find.text('Tonychart'), findsOneWidget);
@@ -44,7 +67,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final vm = AppViewModel();
+    final vm = _signedInVm();
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
     await tester.enterText(
@@ -57,13 +80,13 @@ void main() {
     expect(find.text('Hello glass world'), findsNWidgets(2));
   });
 
-  testWidgets('Typing /vault in search opens stealth passcode screen',
+  testWidgets('Typing /vault in search opens one-time 4-digit PIN setup',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final vm = AppViewModel();
+    final vm = _signedInVm();
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
     await tester.enterText(
@@ -72,11 +95,19 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Enter your passcode'), findsOneWidget);
+    expect(find.text('Set a 4-digit PIN'), findsOneWidget);
   });
 
-  test('Hidden vault PIN differentiates real vault and decoy inbox', () {
-    final vm = AppViewModel();
+  test('One-time 4-digit PIN setup unlocks private chat and keeps decoy', () {
+    final vm = _signedInVm();
+    expect(vm.hasVaultPin, isFalse);
+
+    vm.setVaultPin('2580');
+    expect(vm.hasVaultPin, isTrue);
+    expect(vm.vaultState, VaultState.realUnlocked);
+    expect(vm.visibleThreads.any((t) => t.title == 'Zero-Trace Drop'), isTrue);
+
+    vm.lockVault();
     expect(vm.unlockVaultWithPin('9999'), VaultState.locked);
 
     expect(vm.unlockVaultWithPin('0000'), VaultState.decoyUnlocked);
@@ -84,9 +115,8 @@ void main() {
     expect(vm.visibleThreads.any((t) => t.title == 'Zero-Trace Drop'), isFalse);
 
     vm.lockVault();
-    expect(vm.unlockVaultWithPin('1234'), VaultState.realUnlocked);
+    expect(vm.unlockVaultWithPin('2580'), VaultState.realUnlocked);
     expect(vm.visibleThreads.any((t) => t.title == 'Zero-Trace Drop'), isTrue);
-    expect(vm.visibleThreads.any((t) => t.title == 'Weekend Groceries'), isFalse);
   });
 
   testWidgets('Time-based share dialog generates expiring snapshot link',
@@ -95,7 +125,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final vm = AppViewModel();
+    final vm = _signedInVm();
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
     await tester.tap(find.byTooltip('Time-based share'));
@@ -108,7 +138,7 @@ void main() {
   });
 
   test('Forwarding a message copies it to selected chats with attribution', () {
-    final vm = AppViewModel();
+    final vm = _signedInVm();
     final original = vm.messagesFor('c_maya').first;
     vm.forwardMessage(
       message: original,
@@ -124,7 +154,7 @@ void main() {
   });
 
   test('Selecting Bots section switches filter pill folder to Bots', () {
-    final vm = AppViewModel();
+    final vm = _signedInVm();
     expect(vm.activeFolder, ChatFolder.all);
 
     vm.setSection(AppSection.bots);

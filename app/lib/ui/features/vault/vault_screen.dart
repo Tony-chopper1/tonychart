@@ -15,6 +15,7 @@ class VaultScreen extends StatefulWidget {
 
 class _VaultScreenState extends State<VaultScreen> {
   String _pin = '';
+  String? _firstSetupPin;
   String? _error;
 
   void _pressDigit(String d) {
@@ -23,14 +24,40 @@ class _VaultScreenState extends State<VaultScreen> {
       _pin += d;
       _error = null;
     });
-    if (_pin.length == 4) {
-      final result = widget.viewModel.unlockVaultWithPin(_pin);
-      if (result == VaultState.locked) {
+
+    if (_pin.length < 4) return;
+
+    // One-time setup flow on first private chat use
+    if (!widget.viewModel.hasVaultPin) {
+      if (_firstSetupPin == null) {
         setState(() {
-          _error = 'Incorrect passcode';
+          _firstSetupPin = _pin;
+          _pin = '';
+        });
+        return;
+      }
+
+      if (_pin == _firstSetupPin) {
+        widget.viewModel.setVaultPin(_pin);
+        _firstSetupPin = null;
+        _pin = '';
+      } else {
+        setState(() {
+          _error = 'PINs do not match. Try again.';
+          _firstSetupPin = null;
           _pin = '';
         });
       }
+      return;
+    }
+
+    // Regular unlock after PIN is configured
+    final result = widget.viewModel.unlockVaultWithPin(_pin);
+    if (result == VaultState.locked) {
+      setState(() {
+        _error = 'Incorrect 4-digit PIN';
+        _pin = '';
+      });
     }
   }
 
@@ -43,6 +70,21 @@ class _VaultScreenState extends State<VaultScreen> {
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
     final vaultState = widget.viewModel.vaultState;
+    final isSetup = !widget.viewModel.hasVaultPin;
+
+    final title = vaultState != VaultState.locked
+        ? (vaultState == VaultState.realUnlocked
+            ? 'Private chat unlocked'
+            : 'Decoy inbox active')
+        : isSetup
+            ? (_firstSetupPin == null
+                ? 'Set a 4-digit PIN'
+                : 'Confirm your 4-digit PIN')
+            : 'Enter your 4-digit PIN';
+
+    final subtitle = isSetup
+        ? 'One-time setup for your private chat vault.'
+        : 'Enter your private PIN (0000 opens decoy inbox).';
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -54,7 +96,7 @@ class _VaultScreenState extends State<VaultScreen> {
                 onPressed: widget.onBack,
               )
             : null,
-        title: const Text('Passcode'),
+        title: const Text('Private Chat PIN'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Divider(height: 1, color: c.hairline),
@@ -75,11 +117,7 @@ class _VaultScreenState extends State<VaultScreen> {
               ),
               const SizedBox(height: 14),
               Text(
-                vaultState == VaultState.locked
-                    ? 'Enter your passcode'
-                    : vaultState == VaultState.realUnlocked
-                        ? 'Vault unlocked'
-                        : 'Decoy inbox active',
+                title,
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
@@ -88,7 +126,8 @@ class _VaultScreenState extends State<VaultScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Demo: 1234 = real vault · 0000 = decoy',
+                subtitle,
+                textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: c.textSubtle),
               ),
               const SizedBox(height: 22),

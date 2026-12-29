@@ -22,15 +22,37 @@ class AppViewModel extends ChangeNotifier {
   final TonyChartApiClient _api;
   StreamSubscription<Map<String, dynamic>>? _wsSub;
 
-  // Session & auth
-  bool _isAuthenticated = true; // Set false via Settings -> Log out to test live Auth
+  // Session & auth (show Sign Up / Log In screen first on launch)
+  bool _isAuthenticated = false;
   bool _serverOnline = false;
   List<LinkedDevice>? _liveDevices;
   String? _authError;
   String _currentUsername = '@tonychart_dev';
   String _currentDisplayName = 'TonyChart User';
+  String _currentEmail = '';
   String _currentBio = 'Zero-knowledge identity active';
   late String _recoveryPhrase;
+
+  final List<RecentAccount> _recentAccounts = [
+    const RecentAccount(
+      username: '@tonychart_dev',
+      displayName: 'TonyChart User',
+      email: 'dev@tonychart.app',
+      provider: 'email',
+      avatarColor: Color(0xFF3E7CB1),
+    ),
+    const RecentAccount(
+      username: '@maya_google',
+      displayName: 'Maya Lin',
+      email: 'maya.lin@gmail.com',
+      provider: 'google',
+      avatarColor: Color(0xFF26A69A),
+    ),
+  ];
+
+  // Hidden Vault (one-time 4-digit PIN setup before first unlock)
+  String? _vaultPin;
+  VaultState _vaultState = VaultState.locked;
 
   // UI state (OLED Dark Glass by default)
   ThemeMode _themeMode = ThemeMode.dark;
@@ -44,9 +66,6 @@ class AppViewModel extends ChangeNotifier {
   bool _panicLocked = false;
   String? _replyPreview;
 
-  // Hidden Vault
-  VaultState _vaultState = VaultState.locked;
-
   // Getters
   bool get isAuthenticated => _isAuthenticated;
   bool get serverOnline => _serverOnline;
@@ -56,8 +75,11 @@ class AppViewModel extends ChangeNotifier {
   TonyChartApiClient get api => _api;
   String get currentUsername => _currentUsername;
   String get currentDisplayName => _currentDisplayName;
+  String get currentEmail => _currentEmail;
   String get currentBio => _currentBio;
   String get recoveryPhrase => _recoveryPhrase;
+  List<RecentAccount> get recentAccounts => List.unmodifiable(_recentAccounts);
+  bool get hasVaultPin => _vaultPin != null && _vaultPin!.length == 4;
   ThemeMode get themeMode => _themeMode;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
   AppSection get activeSection => _activeSection;
@@ -302,6 +324,7 @@ class AppViewModel extends ChangeNotifier {
   Future<bool> registerWithServer({
     required String username,
     required String password,
+    String? email,
     String? displayName,
   }) async {
     _authError = null;
@@ -309,10 +332,15 @@ class AppViewModel extends ChangeNotifier {
       final res = await _api.register(
         username: username,
         password: password,
+        email: email,
         displayName: displayName,
         platform: 'Desktop',
       );
       _applyAuthResponse(res);
+      if (email != null && email.trim().isNotEmpty) {
+        _currentEmail = email.trim();
+      }
+      _recordRecentAccount(provider: 'email');
       _serverOnline = true;
       await refreshDevices();
       _startWebSocket();
@@ -336,6 +364,7 @@ class AppViewModel extends ChangeNotifier {
         platform: 'Desktop',
       );
       _applyAuthResponse(res);
+      _recordRecentAccount(provider: 'email');
       _serverOnline = true;
       await refreshDevices();
       _startWebSocket();
@@ -448,9 +477,38 @@ class AppViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Phase 1 demo vault unlock: PIN `1234` => real vault, `0000` => decoy inbox.
+  void _recordRecentAccount({required String provider}) {
+    _recentAccounts.removeWhere(
+      (a) => a.username.toLowerCase() == _currentUsername.toLowerCase(),
+    );
+    _recentAccounts.insert(
+      0,
+      RecentAccount(
+        username: _currentUsername,
+        displayName: _currentDisplayName,
+        email: _currentEmail,
+        provider: provider,
+        avatarColor: provider == 'google'
+            ? const Color(0xFF26A69A)
+            : const Color(0xFF3E7CB1),
+      ),
+    );
+  }
+
+  /// Sets the user's one-time 4-digit private chat PIN and unlocks the vault.
+  void setVaultPin(String pin) {
+    if (pin.length != 4) return;
+    _vaultPin = pin;
+    _vaultState = VaultState.realUnlocked;
+    _selectedChatId = visibleThreads.firstOrNull?.id;
+    _activeSection = AppSection.chats;
+    notifyListeners();
+  }
+
+  /// Unlocks private chat using the user's configured 4-digit PIN (0000 = decoy).
   VaultState unlockVaultWithPin(String pin) {
-    if (pin == '1234') {
+    final configured = _vaultPin;
+    if (configured != null && pin == configured) {
       _vaultState = VaultState.realUnlocked;
       final first = visibleThreads.firstOrNull;
       _selectedChatId = first?.id;
@@ -475,11 +533,41 @@ class AppViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void signIn(String username) {
+  void signIn(String username, {String? email, String? displayName, String provider = 'email'}) {
     final trimmed = username.trim();
     if (trimmed.isNotEmpty) {
       _currentUsername = trimmed.startsWith('@') ? trimmed : '@$trimmed';
     }
+    if (email != null && email.trim().isNotEmpty) {
+      _currentEmail = email.trim();
+    }
+    if (displayName != null && displayName.trim().isNotEmpty) {
+      _currentDisplayName = displayName.trim();
+    }
+    _recordRecentAccount(provider: provider);
+    _isAuthenticated = true;
+    _panicLocked = false;
+    notifyListeners();
+  }
+
+  void signInWithGoogle({required String username, String? email}) {
+    final cleanUser = username.trim().isEmpty ? 'google_user' : username.trim();
+    final googleEmail = (email != null && email.trim().isNotEmpty)
+        ? email.trim()
+        : '${cleanUser.replaceFirst(RegExp(r'^@'), '')}@gmail.com';
+    signIn(
+      cleanUser,
+      email: googleEmail,
+      displayName: cleanUser.replaceFirst(RegExp(r'^@'), ''),
+      provider: 'google',
+    );
+  }
+
+  void signInWithRecent(RecentAccount account) {
+    _currentUsername = account.username;
+    _currentDisplayName = account.displayName;
+    _currentEmail = account.email;
+    _recordRecentAccount(provider: account.provider);
     _isAuthenticated = true;
     _panicLocked = false;
     notifyListeners();
