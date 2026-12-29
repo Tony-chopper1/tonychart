@@ -8,7 +8,6 @@ class UserAvatar extends StatelessWidget {
     required this.color,
     this.radius = 22,
     this.isOnline = false,
-    this.isBot = false,
     this.isGroup = false,
     this.onlineBorderColor,
   });
@@ -17,7 +16,6 @@ class UserAvatar extends StatelessWidget {
   final Color color;
   final double radius;
   final bool isOnline;
-  final bool isBot;
   final bool isGroup;
   final Color? onlineBorderColor;
 
@@ -52,29 +50,23 @@ class UserAvatar extends StatelessWidget {
               ),
             ),
             alignment: Alignment.center,
-            child: isBot
+            child: isGroup
                 ? Icon(
-                    Icons.smart_toy_rounded,
+                    Icons.group_rounded,
                     color: Colors.white,
-                    size: radius * 0.98,
+                    size: radius * 1.0,
                   )
-                : isGroup
-                    ? Icon(
-                        Icons.group_rounded,
-                        color: Colors.white,
-                        size: radius * 1.0,
-                      )
-                    : Text(
-                        _initials,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                          fontSize: radius * 0.72,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
+                : Text(
+                    _initials,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontSize: radius * 0.72,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
           ),
-          if (isOnline && !isBot && !isGroup)
+          if (isOnline && !isGroup)
             Positioned(
               right: 0,
               bottom: 0,

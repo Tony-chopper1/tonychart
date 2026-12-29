@@ -12,7 +12,6 @@ class MockDataService {
           isOnline: true,
           isPinned: true,
           isGroup: false,
-          isBot: false,
           isHiddenVault: false,
           isDecoy: false,
           unreadCount: 2,
@@ -28,28 +27,12 @@ class MockDataService {
           isOnline: true,
           isPinned: true,
           isGroup: true,
-          isBot: false,
           isHiddenVault: false,
           isDecoy: false,
           unreadCount: 5,
           memberCount: 8,
           safetyFingerprint: 'SENDER-KEY #4A9F-C21D',
           description: 'Cross-platform Flutter + Rust E2EE build coordination.',
-        ),
-        ChatThread(
-          id: 'c_botfather',
-          title: 'BotFather',
-          handle: '@botfather',
-          avatarColor: Color(0xFF00A884),
-          isOnline: true,
-          isPinned: false,
-          isGroup: false,
-          isBot: true,
-          isHiddenVault: false,
-          isDecoy: false,
-          unreadCount: 0,
-          safetyFingerprint: 'BOT-KEY #7C12-9E04',
-          description: 'Official bot creator. Use /newbot to mint an E2EE bot.',
         ),
         ChatThread(
           id: 'c_alex',
@@ -59,27 +42,11 @@ class MockDataService {
           isOnline: false,
           isPinned: false,
           isGroup: false,
-          isBot: false,
           isHiddenVault: false,
           isDecoy: false,
           unreadCount: 0,
           safetyFingerprint: '3318 9071 4205 6682',
           description: 'Designer testing dark/light adaptive desktop layout.',
-        ),
-        ChatThread(
-          id: 'c_weather_bot',
-          title: 'WeatherBot',
-          handle: '@weather_bot',
-          avatarColor: Color(0xFF3498DB),
-          isOnline: true,
-          isPinned: false,
-          isGroup: false,
-          isBot: true,
-          isHiddenVault: false,
-          isDecoy: false,
-          unreadCount: 1,
-          safetyFingerprint: 'BOT-KEY #19FA-B430',
-          description: 'Privacy mode ON — only reads /commands & @mentions.',
         ),
         // Hidden real vault chats (PIN: 1234)
         ChatThread(
@@ -90,7 +57,6 @@ class MockDataService {
           isOnline: true,
           isPinned: true,
           isGroup: false,
-          isBot: false,
           isHiddenVault: true,
           isDecoy: false,
           unreadCount: 1,
@@ -106,7 +72,6 @@ class MockDataService {
           isOnline: false,
           isPinned: false,
           isGroup: false,
-          isBot: false,
           isHiddenVault: true,
           isDecoy: false,
           unreadCount: 0,
@@ -122,7 +87,6 @@ class MockDataService {
           isOnline: false,
           isPinned: false,
           isGroup: true,
-          isBot: false,
           isHiddenVault: false,
           isDecoy: true,
           unreadCount: 0,
@@ -197,16 +161,6 @@ class MockDataService {
           timestamp: now.subtract(const Duration(minutes: 18)),
         ),
       ],
-      'c_botfather': [
-        ChatMessage(
-          id: 'm8',
-          chatId: 'c_botfather',
-          senderName: 'BotFather',
-          isOutgoing: false,
-          text: 'Welcome to @BotFather! Open the Bots tab or send /newbot to create an E2EE-enabled bot.',
-          timestamp: now.subtract(const Duration(hours: 5)),
-        ),
-      ],
       'c_alex': [
         ChatMessage(
           id: 'm9',
@@ -215,16 +169,6 @@ class MockDataService {
           isOutgoing: false,
           text: 'Light mode incoming/outgoing bubble contrast looks super readable on Linux!',
           timestamp: now.subtract(const Duration(days: 1)),
-        ),
-      ],
-      'c_weather_bot': [
-        ChatMessage(
-          id: 'm10',
-          chatId: 'c_weather_bot',
-          senderName: 'WeatherBot',
-          isOutgoing: false,
-          text: '/forecast → 23°C Clear skies. Reply received over mock E2EE bot channel.',
-          timestamp: now.subtract(const Duration(minutes: 3)),
         ),
       ],
       'c_vault_drop': [
@@ -260,29 +204,6 @@ class MockDataService {
       ],
     };
   }
-
-  List<BotProfile> initialBots() => [
-        BotProfile(
-          id: 'b_weather',
-          displayName: 'WeatherBot',
-          username: '@weather_bot',
-          description: 'Daily forecast with strict privacy mode.',
-          tokenPreview: 'tc_bot_9a8f...4e21',
-          privacyModeEnabled: true,
-          commands: const ['/forecast', '/alerts', '/unit'],
-          createdAt: DateTime.now().subtract(const Duration(days: 12)),
-        ),
-        BotProfile(
-          id: 'b_deploy',
-          displayName: 'ReleaseGuardBot',
-          username: '@release_guard_bot',
-          description: 'Notifies core group when Rust CI builds pass.',
-          tokenPreview: 'tc_bot_31bc...7d90',
-          privacyModeEnabled: true,
-          commands: const ['/status', '/changelog'],
-          createdAt: DateTime.now().subtract(const Duration(days: 4)),
-        ),
-      ];
 
   List<LinkedDevice> initialDevices() => const [
         LinkedDevice(

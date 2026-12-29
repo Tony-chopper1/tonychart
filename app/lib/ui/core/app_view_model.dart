@@ -5,9 +5,9 @@ import 'package:tonychart/data/repositories/chat_repository.dart';
 import 'package:tonychart/data/services/api_client.dart';
 import 'package:tonychart/domain/models/models.dart';
 
-enum AppSection { chats, bots, qrLink, vault, settings }
+enum AppSection { chats, qrLink, vault, settings }
 
-/// Root ViewModel driving Phase 1 navigation, auth, theme, chats, bots, and vault state.
+/// Root ViewModel driving navigation, auth, theme, chats, and vault state.
 class AppViewModel extends ChangeNotifier {
   AppViewModel({
     ChatRepository? repository,
@@ -103,9 +103,8 @@ class AppViewModel extends ChangeNotifier {
         final matchesFolder = switch (_activeFolder) {
           ChatFolder.all => true,
           ChatFolder.unread => thread.unreadCount > 0,
-          ChatFolder.personal => !thread.isGroup && !thread.isBot,
+          ChatFolder.personal => !thread.isGroup,
           ChatFolder.groups => thread.isGroup,
-          ChatFolder.bots => thread.isBot,
           ChatFolder.hidden => false,
         };
         if (!matchesFolder) return false;
@@ -132,7 +131,6 @@ class AppViewModel extends ChangeNotifier {
 
   List<ChatMessage> messagesFor(String chatId) => _repository.getMessages(chatId);
   ChatMessage? lastMessageFor(String chatId) => _repository.lastMessageFor(chatId);
-  List<BotProfile> get bots => _repository.getBots();
   List<LinkedDevice> get devices => _liveDevices ?? _repository.getDevices();
   List<ShareLinkRecord> shareLinksFor(String chatId) =>
       _repository.getShareLinks(chatId);
@@ -150,9 +148,6 @@ class AppViewModel extends ChangeNotifier {
 
   void setSection(AppSection section) {
     _activeSection = section;
-    if (section == AppSection.bots) {
-      _activeFolder = ChatFolder.bots;
-    }
     notifyListeners();
   }
 
@@ -352,22 +347,6 @@ class AppViewModel extends ChangeNotifier {
         // Already removed locally.
       }
     }
-  }
-
-  BotProfile createBot({
-    required String displayName,
-    required String username,
-    required String description,
-    required bool privacyModeEnabled,
-  }) {
-    final bot = _repository.createBot(
-      displayName: displayName,
-      username: username,
-      description: description,
-      privacyModeEnabled: privacyModeEnabled,
-    );
-    notifyListeners();
-    return bot;
   }
 
   void unlinkDevice(String id) {

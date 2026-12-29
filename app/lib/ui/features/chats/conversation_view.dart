@@ -159,7 +159,6 @@ class _ConversationViewState extends State<ConversationView> {
                           color: thread.avatarColor,
                           radius: 20,
                           isOnline: thread.isOnline,
-                          isBot: thread.isBot,
                           isGroup: thread.isGroup,
                           onlineBorderColor: Colors.white,
                         ),
@@ -180,11 +179,9 @@ class _ConversationViewState extends State<ConversationView> {
                                 ),
                               ),
                               Text(
-                                thread.isBot
-                                    ? 'bot · ${thread.handle}'
-                                    : thread.isGroup
-                                        ? '${thread.memberCount ?? 0} members · E2EE'
-                                        : '${thread.isOnline ? 'online' : 'last seen recently'} · ${thread.handle}',
+                                thread.isGroup
+                                    ? '${thread.memberCount ?? 0} members · E2EE'
+                                    : '${thread.isOnline ? 'online' : 'last seen recently'} · ${thread.handle}',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: c.textSubtle,

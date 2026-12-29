@@ -64,7 +64,6 @@ class ChatInfoDrawer extends StatelessWidget {
                     color: thread.avatarColor,
                     radius: 44,
                     isOnline: thread.isOnline,
-                    isBot: thread.isBot,
                     isGroup: thread.isGroup,
                     onlineBorderColor: c.sidebar,
                   ),
@@ -81,13 +80,11 @@ class ChatInfoDrawer extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  thread.isBot
-                      ? 'bot · privacy mode ON'
-                      : thread.isGroup
-                          ? '${thread.memberCount ?? 0} members'
-                          : thread.isOnline
-                              ? 'online'
-                              : 'last seen recently',
+                  thread.isGroup
+                      ? '${thread.memberCount ?? 0} members'
+                      : thread.isOnline
+                          ? 'online'
+                          : 'last seen recently',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: c.textSubtle, fontSize: 13),
                 ),

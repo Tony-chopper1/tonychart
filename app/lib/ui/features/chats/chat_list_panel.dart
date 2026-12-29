@@ -148,7 +148,7 @@ class _ChatListPanelState extends State<ChatListPanel> {
                   ),
                 )
               else
-                _NewChatButton(onTap: () => vm.setSection(AppSection.bots)),
+                _NewChatButton(onTap: () => vm.setSection(AppSection.qrLink)),
             ],
           ),
           const SizedBox(height: 12),
@@ -208,7 +208,6 @@ class _ChatListPanelState extends State<ChatListPanel> {
                             name: t.title,
                             color: t.avatarColor,
                             radius: 21,
-                            isBot: t.isBot,
                             isGroup: t.isGroup,
                           ),
                           const SizedBox(height: 4),
@@ -230,7 +229,7 @@ class _ChatListPanelState extends State<ChatListPanel> {
               ),
             ),
             const SizedBox(height: 6),
-            // Segmented rounded pill tab bar (All | Unread | Groups | Bots)
+            // Segmented rounded pill tab bar (All | Unread | Groups)
             _SegmentedFilterPillBar(
               activeFolder: vm.activeFolder,
               onSelect: vm.setFolder,
@@ -330,7 +329,6 @@ class _SegmentedFilterPillBar extends StatefulWidget {
     (ChatFolder.all, 'All'),
     (ChatFolder.unread, 'Unread'),
     (ChatFolder.groups, 'Groups'),
-    (ChatFolder.bots, 'Bots'),
   ];
 
   @override
@@ -635,7 +633,6 @@ class _FloatingChatCardState extends State<_FloatingChatCard> {
                     color: thread.avatarColor,
                     radius: 22,
                     isOnline: thread.isOnline,
-                    isBot: thread.isBot,
                     isGroup: thread.isGroup,
                     onlineBorderColor:
                         selected ? c.selectedStart : Colors.white,

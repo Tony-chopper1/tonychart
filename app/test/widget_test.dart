@@ -182,13 +182,27 @@ void main() {
     expect(coreLast.forwardedFrom, 'Maya Lin');
   });
 
-  test('Selecting Bots section switches filter pill folder to Bots', () {
-    final vm = _signedInVm();
-    expect(vm.activeFolder, ChatFolder.all);
+  test('E2eeService seals and opens snapshots while rejecting tampered data',
+      () {
+    final e2ee = E2eeService();
+    final key = e2ee.generateSnapshotFragmentKey();
+    final wrongKey = e2ee.generateSnapshotFragmentKey();
 
-    vm.setSection(AppSection.bots);
-    expect(vm.activeFolder, ChatFolder.bots);
-    expect(vm.visibleThreads.every((t) => t.isBot), isTrue);
+    final sealed = e2ee.sealSnapshot('{"messages":["hello"]}', key);
+    expect(sealed, isNot(contains('hello')));
+    expect(e2ee.openSnapshot(sealed, key), '{"messages":["hello"]}');
+
+    expect(
+      () => e2ee.openSnapshot(sealed, wrongKey),
+      throwsA(isA<FormatException>()),
+    );
+
+    final tampered =
+        sealed.endsWith('A') ? '${sealed.substring(0, sealed.length - 1)}B' : '${sealed.substring(0, sealed.length - 1)}A';
+    expect(
+      () => e2ee.openSnapshot(tampered, key),
+      throwsA(isA<FormatException>()),
+    );
   });
 
   test('Dark theme is enabled by default', () {
