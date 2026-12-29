@@ -12,6 +12,7 @@ import 'package:tonychart/ui/features/auth/qr_link_screen.dart';
 import 'package:tonychart/ui/features/chats/chat_info_drawer.dart';
 import 'package:tonychart/ui/features/chats/chat_list_panel.dart';
 import 'package:tonychart/ui/features/chats/conversation_view.dart';
+import 'package:tonychart/ui/features/media/media_screen.dart';
 import 'package:tonychart/ui/features/settings/settings_screen.dart';
 import 'package:tonychart/ui/features/share/time_share_dialog.dart';
 import 'package:tonychart/ui/features/vault/vault_screen.dart';
@@ -163,6 +164,10 @@ class _TonyChartAppShellState extends State<TonyChartAppShell> {
                               _openShare(context, vm.selectedThread!),
                           onToggleInfo: vm.toggleInfoDrawer,
                         ),
+                  AppSection.media => MediaScreen(
+                      viewModel: vm,
+                      onBack: () => vm.setSection(AppSection.chats),
+                    ),
                   AppSection.qrLink => QrLinkScreen(
                       viewModel: vm,
                       onBack: () => vm.setSection(AppSection.chats),
@@ -209,6 +214,10 @@ class _TonyChartAppShellState extends State<TonyChartAppShell> {
               child: GlassPanel(
                 radius: 24,
                 child: switch ((vm.activeSection, _mobileChatOpen)) {
+                  (AppSection.media, _) => MediaScreen(
+                      viewModel: vm,
+                      onBack: () => vm.setSection(AppSection.chats),
+                    ),
                   (AppSection.qrLink, _) => QrLinkScreen(
                       viewModel: vm,
                       onBack: () => vm.setSection(AppSection.chats),
@@ -322,6 +331,16 @@ class _GlassCapsuleRailState extends State<_GlassCapsuleRail> {
             ),
             const SizedBox(height: 8),
             _CapsuleNavItem(
+              icon: vm.activeSection == AppSection.media
+                  ? Icons.perm_media_rounded
+                  : Icons.perm_media_outlined,
+              label: 'Media',
+              activeColor: activeBlue,
+              selected: vm.activeSection == AppSection.media,
+              onTap: () => vm.setSection(AppSection.media),
+            ),
+            const SizedBox(height: 8),
+            _CapsuleNavItem(
               icon: Icons.group_outlined,
               label: 'Groups',
               activeColor: activeBlue,
@@ -410,8 +429,9 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
 
   int get _selectedIndex => switch (viewModel.activeSection) {
         AppSection.chats => 0,
-        AppSection.qrLink => 1,
-        AppSection.settings || AppSection.vault => 2,
+        AppSection.media => 1,
+        AppSection.qrLink => 2,
+        AppSection.settings || AppSection.vault => 3,
       };
 
   @override
@@ -419,7 +439,7 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
     final c = TonyColors.of(context);
     final activeBlue = c.isDark ? const Color(0xFF5EB5F7) : const Color(0xFF2B88E5);
     final idx = _selectedIndex;
-    final alignX = -1.0 + idx.toDouble();
+    final alignX = -1.0 + (idx * 2.0 / 3.0);
 
     return _FrostedCapsuleSurface(
       radius: 36,
@@ -433,7 +453,7 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
             curve: Curves.easeOutCubic,
             alignment: Alignment(alignX, 0),
             child: FractionallySizedBox(
-              widthFactor: 1.0 / 3.0,
+              widthFactor: 0.25,
               heightFactor: 1.0,
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -461,9 +481,20 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
               ),
               Expanded(
                 child: _MobileCapsuleItem(
+                  icon: idx == 1
+                      ? Icons.perm_media_rounded
+                      : Icons.perm_media_outlined,
+                  label: 'Media',
+                  selected: idx == 1,
+                  activeColor: activeBlue,
+                  onTap: () => onSelect(AppSection.media),
+                ),
+              ),
+              Expanded(
+                child: _MobileCapsuleItem(
                   icon: Icons.qr_code_2_rounded,
                   label: 'QR',
-                  selected: idx == 1,
+                  selected: idx == 2,
                   activeColor: activeBlue,
                   onTap: () => onSelect(AppSection.qrLink),
                 ),
@@ -473,7 +504,7 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
                   username: viewModel.currentUsername,
                   label: 'Profile',
                   activeColor: activeBlue,
-                  selected: idx == 2,
+                  selected: idx == 3,
                   compact: true,
                   onTap: () => onSelect(AppSection.settings),
                 ),

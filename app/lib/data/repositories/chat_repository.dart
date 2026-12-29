@@ -19,6 +19,7 @@ class ChatRepository {
         entry.key: List<ChatMessage>.from(entry.value),
     };
     _devices = List<LinkedDevice>.from(_mock.initialDevices());
+    _mediaItems = List<MediaItem>.from(_mock.initialMediaItems());
   }
 
   final MockDataService _mock;
@@ -28,6 +29,7 @@ class ChatRepository {
   late List<ChatThread> _threads;
   late Map<String, List<ChatMessage>> _messagesByChat;
   late List<LinkedDevice> _devices;
+  late List<MediaItem> _mediaItems;
   final List<ShareLinkRecord> _shareLinks = [];
 
   List<String> get stickerPack => _mock.stickerPack;
@@ -219,6 +221,50 @@ class ChatRepository {
   }
 
   List<LinkedDevice> getDevices() => List.unmodifiable(_devices);
+
+  /// Returns curated + live-extracted media items for the requested category.
+  /// Any `https://` link typed inside a visible chat automatically appears in Links.
+  List<MediaItem> getMediaItems(MediaCategory category) {
+    final items = <MediaItem>[
+      for (final item in _mediaItems)
+        if (item.category == category) item,
+    ];
+
+    if (category == MediaCategory.links) {
+      final urlRe = RegExp(r'https?://[^\s]+');
+      final existingUrls = items.map((e) => e.url).toSet();
+      for (final thread in _threads) {
+        if (thread.isHiddenVault || thread.isDecoy) continue;
+        final msgs = _messagesByChat[thread.id] ?? const <ChatMessage>[];
+        for (final msg in msgs) {
+          for (final match in urlRe.allMatches(msg.text)) {
+            final url = match.group(0)!;
+            if (existingUrls.contains(url)) continue;
+            existingUrls.add(url);
+            final host = Uri.tryParse(url)?.host ?? 'link';
+            items.insert(
+              0,
+              MediaItem(
+                id: 'live_lnk_${msg.id}_${host.hashCode}',
+                chatId: thread.id,
+                chatTitle: thread.title,
+                senderName: msg.senderName,
+                category: MediaCategory.links,
+                title: host,
+                meta: host,
+                url: url,
+                timestamp: msg.timestamp,
+                accentColor: const Color(0xFF3E7CB1),
+              ),
+            );
+          }
+        }
+      }
+    }
+
+    items.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    return List.unmodifiable(items);
+  }
 
   void unlinkDevice(String id) {
     _devices = _devices.where((d) => d.id != id || d.isCurrent).toList();
