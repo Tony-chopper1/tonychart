@@ -17,6 +17,8 @@ class AppViewModel extends ChangeNotifier {
   // Session & auth
   bool _isAuthenticated = true; // Set false to test Auth flow immediately via Settings -> Sign out
   String _currentUsername = '@tonychart_dev';
+  String _currentDisplayName = 'TonyChart User';
+  String _currentBio = 'Zero-knowledge identity active';
   late String _recoveryPhrase;
 
   // UI state (Light Liquid Glass by default to match reference)
@@ -37,6 +39,8 @@ class AppViewModel extends ChangeNotifier {
   // Getters
   bool get isAuthenticated => _isAuthenticated;
   String get currentUsername => _currentUsername;
+  String get currentDisplayName => _currentDisplayName;
+  String get currentBio => _currentBio;
   String get recoveryPhrase => _recoveryPhrase;
   ThemeMode get themeMode => _themeMode;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
@@ -304,6 +308,21 @@ class AppViewModel extends ChangeNotifier {
     }
     _isAuthenticated = true;
     _panicLocked = false;
+    notifyListeners();
+  }
+
+  void updateProfile({
+    required String displayName,
+    required String username,
+    required String bio,
+  }) {
+    final name = displayName.trim();
+    final handle = username.trim();
+    if (name.isNotEmpty) _currentDisplayName = name;
+    if (handle.isNotEmpty) {
+      _currentUsername = handle.startsWith('@') ? handle : '@$handle';
+    }
+    _currentBio = bio.trim();
     notifyListeners();
   }
 

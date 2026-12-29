@@ -274,23 +274,32 @@ class _TonyChartAppShellState extends State<TonyChartAppShell> {
   }
 }
 
-/// Desktop vertical floating Liquid Glass capsule sidebar (matching mobile style).
-class _GlassCapsuleRail extends StatelessWidget {
+/// Desktop vertical floating Liquid Glass capsule sidebar (Apple rounded radius).
+class _GlassCapsuleRail extends StatefulWidget {
   const _GlassCapsuleRail({required this.viewModel});
 
   final AppViewModel viewModel;
 
   @override
+  State<_GlassCapsuleRail> createState() => _GlassCapsuleRailState();
+}
+
+class _GlassCapsuleRailState extends State<_GlassCapsuleRail> {
+  double _gearTurns = 0.0;
+
+  @override
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
-    final vm = viewModel;
-    final activeBlue = c.isDark ? const Color(0xFF5EB5F7) : const Color(0xFF2B88E5);
+    final vm = widget.viewModel;
+    final activeBlue =
+        c.isDark ? const Color(0xFF5EB5F7) : const Color(0xFF2B88E5);
+    final settingsSelected = vm.activeSection == AppSection.settings;
 
     return SizedBox(
       width: 78,
       child: _FrostedCapsuleSurface(
-        radius: 39,
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+        radius: 24,
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 7),
         child: Column(
           children: [
             _CapsuleNavItem(
@@ -360,13 +369,44 @@ class _GlassCapsuleRail extends StatelessWidget {
                 color: c.textSubtle,
               ),
             ),
-            const SizedBox(height: 4),
-            _CapsuleAvatarItem(
-              username: vm.currentUsername,
-              label: 'Profile',
-              activeColor: activeBlue,
-              selected: vm.activeSection == AppSection.settings,
-              onTap: () => vm.setSection(AppSection.settings),
+            const SizedBox(height: 2),
+            // Gear-only Settings icon that smoothly rotates when touched (no label)
+            Tooltip(
+              message: 'Settings',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () {
+                  setState(() => _gearTurns += 0.5);
+                  vm.setSection(AppSection.settings);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    color: settingsSelected
+                        ? (c.isDark
+                            ? Colors.white.withValues(alpha: 0.14)
+                            : const Color(0xFF9EB5CC).withValues(alpha: 0.22))
+                        : Colors.transparent,
+                  ),
+                  child: Center(
+                    child: AnimatedRotation(
+                      turns: _gearTurns,
+                      duration: const Duration(milliseconds: 420),
+                      curve: Curves.easeOutCubic,
+                      child: Icon(
+                        settingsSelected
+                            ? Icons.settings_rounded
+                            : Icons.settings_outlined,
+                        size: 24,
+                        color: settingsSelected ? activeBlue : c.textSubtle,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ],
         ),
@@ -559,7 +599,7 @@ class _CapsuleNavItem extends StatelessWidget {
     final fg = selected ? activeColor : c.textPrimary.withValues(alpha: 0.78);
 
     return InkWell(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(18),
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -567,7 +607,7 @@ class _CapsuleNavItem extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(18),
           color: selected
               ? (c.isDark
                   ? Colors.white.withValues(alpha: 0.14)

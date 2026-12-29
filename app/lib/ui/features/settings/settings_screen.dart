@@ -9,6 +9,109 @@ class SettingsScreen extends StatelessWidget {
   final AppViewModel viewModel;
   final VoidCallback? onBack;
 
+  Future<void> _showEditProfileDialog(BuildContext context) async {
+    final c = TonyColors.of(context);
+    final nameController =
+        TextEditingController(text: viewModel.currentDisplayName);
+    final handleController = TextEditingController(
+      text: viewModel.currentUsername.replaceFirst(RegExp(r'^@'), ''),
+    );
+    final bioController = TextEditingController(text: viewModel.currentBio);
+
+    await showDialog<void>(
+      context: context,
+      builder: (context) => Dialog(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Edit Profile',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: c.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: nameController,
+                  decoration: InputDecoration(
+                    labelText: 'Display name',
+                    filled: true,
+                    fillColor: c.inputFill,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: handleController,
+                  decoration: InputDecoration(
+                    labelText: 'Username',
+                    prefixText: '@',
+                    filled: true,
+                    fillColor: c.inputFill,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: bioController,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: 'Bio',
+                    filled: true,
+                    fillColor: c.inputFill,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () {
+                        viewModel.updateProfile(
+                          displayName: nameController.text,
+                          username: handleController.text,
+                          bio: bioController.text,
+                        );
+                        Navigator.pop(context);
+                      },
+                      child: const Text('Save'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    nameController.dispose();
+    handleController.dispose();
+    bioController.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
@@ -36,7 +139,7 @@ class SettingsScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              // Account header card
+              // Account header card with pencil edit button
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -46,7 +149,7 @@ class SettingsScreen extends StatelessWidget {
                 child: Row(
                   children: [
                     UserAvatar(
-                      name: viewModel.currentUsername,
+                      name: viewModel.currentDisplayName,
                       color: AppPalette.blueLight,
                       radius: 28,
                     ),
@@ -56,19 +159,42 @@ class SettingsScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            viewModel.currentUsername,
+                            viewModel.currentDisplayName,
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
                               color: c.textPrimary,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 1),
                           Text(
-                            'Zero-knowledge identity active',
-                            style: TextStyle(fontSize: 13, color: c.textSubtle),
+                            viewModel.currentUsername,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: c.accent,
+                            ),
                           ),
+                          if (viewModel.currentBio.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              viewModel.currentBio,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  TextStyle(fontSize: 12.5, color: c.textSubtle),
+                            ),
+                          ],
                         ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Edit profile',
+                      onPressed: () => _showEditProfileDialog(context),
+                      icon: Icon(
+                        Icons.edit_rounded,
+                        color: c.accent,
+                        size: 20,
                       ),
                     ),
                     TextButton(
