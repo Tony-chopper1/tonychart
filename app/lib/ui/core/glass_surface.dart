@@ -418,10 +418,8 @@ class _ChatTopWavePainter extends CustomPainter {
               freq2: 3.2,
               speed: 1.0,
               phaseOffset: 0.9,
-              topColor: Color(0x14FFFFFF), // plain subtle mist ~0.08
-              bottomColor: Color(0x00FFFFFF),
-              rimAlpha: 0.045,
-              rimWidth: 0.8,
+              rimAlpha: 0.09,
+              rimWidth: 0.9,
             ),
             _WaveLayerSpec(
               depthFactor: 0.72,
@@ -431,10 +429,8 @@ class _ChatTopWavePainter extends CustomPainter {
               freq2: 3.6,
               speed: -0.9,
               phaseOffset: 2.6,
-              topColor: Color(0x0FFFFFFF), // ~0.06
-              bottomColor: Color(0x00FFFFFF),
-              rimAlpha: 0.055,
-              rimWidth: 0.8,
+              rimAlpha: 0.07,
+              rimWidth: 0.9,
             ),
             _WaveLayerSpec(
               depthFactor: 0.46,
@@ -444,10 +440,8 @@ class _ChatTopWavePainter extends CustomPainter {
               freq2: 2.9,
               speed: 0.75,
               phaseOffset: 4.7,
-              topColor: Color(0x0AFFFFFF), // ~0.04
-              bottomColor: Color(0x00FFFFFF),
-              rimAlpha: 0.065,
-              rimWidth: 0.8,
+              rimAlpha: 0.05,
+              rimWidth: 0.9,
             ),
           ]
         : const [
@@ -459,10 +453,8 @@ class _ChatTopWavePainter extends CustomPainter {
               freq2: 3.2,
               speed: 1.0,
               phaseOffset: 0.9,
-              topColor: Color(0x246FA0C8), // subtle sea-mist ~0.14
-              bottomColor: Color(0x006FA0C8),
-              rimAlpha: 0.22,
-              rimWidth: 0.9,
+              rimAlpha: 0.36,
+              rimWidth: 1.0,
             ),
             _WaveLayerSpec(
               depthFactor: 0.72,
@@ -472,10 +464,8 @@ class _ChatTopWavePainter extends CustomPainter {
               freq2: 3.6,
               speed: -0.9,
               phaseOffset: 2.6,
-              topColor: Color(0x1E7BC0B8), // soft aqua ~0.12
-              bottomColor: Color(0x007BC0B8),
-              rimAlpha: 0.26,
-              rimWidth: 0.9,
+              rimAlpha: 0.28,
+              rimWidth: 1.0,
             ),
             _WaveLayerSpec(
               depthFactor: 0.46,
@@ -485,16 +475,13 @@ class _ChatTopWavePainter extends CustomPainter {
               freq2: 2.9,
               speed: 0.75,
               phaseOffset: 4.7,
-              topColor: Color(0x36FFFFFF), // soft white ~0.21
-              bottomColor: Color(0x00FFFFFF),
-              rimAlpha: 0.34,
+              rimAlpha: 0.22,
               rimWidth: 1.0,
             ),
           ];
 
     for (final layer in layers) {
       final baseY = maxBand * layer.depthFactor * 0.82;
-      final fillPath = Path()..moveTo(0, 0);
       final crestPath = Path();
 
       final steps = (size.width / 8.0).ceil().clamp(24, 240);
@@ -506,28 +493,12 @@ class _ChatTopWavePainter extends CustomPainter {
                 layer.amp1 +
             math.cos(t * layer.freq2 * math.pi - phase * layer.speed * 0.7 + layer.phaseOffset * 1.3) *
                 layer.amp2;
-        fillPath.lineTo(x, y);
         if (i == 0) {
           crestPath.moveTo(x, y);
         } else {
           crestPath.lineTo(x, y);
         }
       }
-
-      fillPath
-        ..lineTo(size.width, 0)
-        ..close();
-
-      final gradRect = Rect.fromLTWH(0, 0, size.width, maxBand + 18);
-      canvas.drawPath(
-        fillPath,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [layer.topColor, layer.bottomColor],
-          ).createShader(gradRect),
-      );
 
       canvas.drawPath(
         crestPath,
@@ -553,8 +524,6 @@ class _WaveLayerSpec {
     required this.freq2,
     required this.speed,
     required this.phaseOffset,
-    required this.topColor,
-    required this.bottomColor,
     required this.rimAlpha,
     required this.rimWidth,
   });
@@ -566,8 +535,6 @@ class _WaveLayerSpec {
   final double freq2;
   final double speed;
   final double phaseOffset;
-  final Color topColor;
-  final Color bottomColor;
   final double rimAlpha;
   final double rimWidth;
 }
