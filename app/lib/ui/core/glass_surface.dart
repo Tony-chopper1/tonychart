@@ -39,26 +39,12 @@ class _LiquidBackdropState extends State<LiquidBackdrop>
   @override
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
-    if (c.isDark) {
-      // Keep dark mode EXACTLY as perfected
-      return CustomPaint(
-        painter: _OrbBackdropPainter(
-          isDark: true,
-          baseA: c.backdropA,
-          baseB: c.backdropB,
-          baseC: c.backdropC,
-          phase: 0,
-        ),
-        child: widget.child,
-      );
-    }
-
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
         return CustomPaint(
           painter: _OrbBackdropPainter(
-            isDark: false,
+            isDark: c.isDark,
             baseA: c.backdropA,
             baseB: c.backdropB,
             baseC: c.backdropC,
@@ -118,12 +104,18 @@ class _OrbBackdropPainter extends CustomPainter {
     }
 
     if (isDark) {
-      // Pure OLED black base with soft luminous smoky-silver mist orbs (UNCHANGED)
-      drawOrb(const Alignment(-0.82, -0.78), 0.72, const Color(0xFF3E424D), 0.42);
-      drawOrb(const Alignment(0.12, -0.68), 0.62, const Color(0xFF2D313A), 0.34);
-      drawOrb(const Alignment(-0.48, 0.86), 0.68, const Color(0xFF353842), 0.32);
-      drawOrb(const Alignment(0.76, 0.72), 0.72, const Color(0xFF454854), 0.36);
-      drawOrb(const Alignment(0.88, -0.22), 0.50, const Color(0xFF333640), 0.30);
+      // Deep OLED black base with slow drifting jewel-tone matte color shades
+      // (subtle enough to stay sleek dark glass, rich enough never to feel flat)
+      final dx1 = math.sin(phase) * 0.18;
+      final dy1 = math.cos(phase * 0.85) * 0.14;
+      final dx2 = math.cos(phase * 0.75) * 0.20;
+      final dy2 = math.sin(phase * 0.9) * 0.15;
+
+      drawOrb(Alignment(-0.82 + dx1, -0.76 + dy1), 0.76, const Color(0xFF1D3E6E), 0.42); // deep sapphire
+      drawOrb(Alignment(0.18 - dx2, -0.68 - dy1), 0.68, const Color(0xFF164A52), 0.34); // dark ocean teal
+      drawOrb(Alignment(-0.52 - dx2, 0.82 + dy2), 0.72, const Color(0xFF3E225C), 0.38); // dusky plum-violet
+      drawOrb(Alignment(0.76 + dx1, 0.72 - dy2), 0.78, const Color(0xFF5A2A3B), 0.34); // muted rose-umber
+      drawOrb(Alignment(0.86 - dx1, -0.18 + dy2), 0.56, const Color(0xFF283566), 0.30); // smoky indigo
     } else {
       // Calm, eye-friendly muted water pools drifting gently behind crystal glass
       final dx1 = math.sin(phase) * 0.14;
@@ -179,7 +171,7 @@ class _OrbBackdropPainter extends CustomPainter {
       oldDelegate.baseA != baseA ||
       oldDelegate.baseB != baseB ||
       oldDelegate.baseC != baseC ||
-      (!isDark && oldDelegate.phase != phase);
+      oldDelegate.phase != phase;
 }
 
 /// Detached rounded liquid-glass panel with real BackdropFilter blur,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tonychart/data/services/e2ee_service.dart';
 import 'package:tonychart/domain/models/models.dart';
 import 'package:tonychart/main.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
@@ -194,5 +195,19 @@ void main() {
     final vm = AppViewModel();
     expect(vm.themeMode, ThemeMode.dark);
     expect(vm.isDarkMode, isTrue);
+  });
+
+  test('E2eeService derives symmetric safety fingerprints and secure snapshot keys',
+      () {
+    final e2ee = E2eeService();
+    final fp1 = e2ee.safetyFingerprint('@alice', '@bob');
+    final fp2 = e2ee.safetyFingerprint('@bob', '@alice');
+    expect(fp1, fp2);
+    expect(fp1.split(' ').length, 4);
+
+    final k1 = e2ee.generateSnapshotFragmentKey();
+    final k2 = e2ee.generateSnapshotFragmentKey();
+    expect(k1, isNot(k2));
+    expect(k1.length, greaterThanOrEqualTo(42));
   });
 }

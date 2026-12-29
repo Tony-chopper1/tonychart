@@ -1,13 +1,17 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:tonychart/data/services/e2ee_service.dart';
 import 'package:tonychart/data/services/mock_data_service.dart';
 import 'package:tonychart/domain/models/models.dart';
 
-/// Single source of truth for Phase 1 chat, bot, device, and share state.
+/// Single source of truth for chat, bot, device, and share state.
 class ChatRepository {
-  ChatRepository({MockDataService? mockDataService})
-      : _mock = mockDataService ?? MockDataService() {
+  ChatRepository({
+    MockDataService? mockDataService,
+    E2eeService? e2eeService,
+  })  : _mock = mockDataService ?? MockDataService(),
+        _e2ee = e2eeService ?? E2eeService() {
     _threads = List<ChatThread>.from(_mock.initialThreads());
     _messagesByChat = {
       for (final entry in _mock.initialMessages().entries)
@@ -18,6 +22,7 @@ class ChatRepository {
   }
 
   final MockDataService _mock;
+  final E2eeService _e2ee;
   final Random _random = Random();
 
   late List<ChatThread> _threads;
@@ -191,8 +196,8 @@ class ChatRepository {
     required Duration ttl,
     int? maxUses,
   }) {
-    final token = _randomToken(8);
-    final keyFrag = _randomToken(12);
+    final token = _e2ee.generateShareToken();
+    final keyFrag = _e2ee.generateSnapshotFragmentKey();
     final url = switch (mode) {
       ShareMode.liveInvite => 'https://tonychart.app/j/$token',
       ShareMode.readOnlySnapshot =>
@@ -240,13 +245,5 @@ class ChatRepository {
       12,
       (_) => words[_random.nextInt(words.length)],
     ).join(' ');
-  }
-
-  String _randomToken(int length) {
-    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
-    return List.generate(
-      length,
-      (_) => chars[_random.nextInt(chars.length)],
-    ).join();
   }
 }
