@@ -47,189 +47,249 @@ class _TimeShareDialogState extends State<TimeShareDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = ChatBubbleColors.of(context);
+    final c = TonyColors.of(context);
 
-    return AlertDialog(
-      title: Row(
-        children: [
-          const Icon(Icons.share_arrival_time_outlined, color: AppPalette.primary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Time-Based Share · ${widget.thread.title}',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: SingleChildScrollView(
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SegmentedButton<ShareMode>(
-                segments: const [
-                  ButtonSegment(
-                    value: ShareMode.readOnlySnapshot,
-                    label: Text('Snapshot'),
-                    icon: Icon(Icons.link_rounded, size: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Share · ${widget.thread.title}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: c.textPrimary,
+                      ),
+                    ),
                   ),
-                  ButtonSegment(
-                    value: ShareMode.liveInvite,
-                    label: Text('Invite'),
-                    icon: Icon(Icons.group_add_outlined, size: 16),
-                  ),
-                  ButtonSegment(
-                    value: ShareMode.disappearingTimer,
-                    label: Text('Timer'),
-                    icon: Icon(Icons.timer_outlined, size: 16),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Icons.close_rounded, color: c.textSubtle, size: 20),
                   ),
                 ],
-                selected: {_mode},
-                onSelectionChanged: (set) => setState(() {
-                  _mode = set.first;
-                  _generated = null;
-                }),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                decoration: BoxDecoration(
+                  color: c.inputFill,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                padding: const EdgeInsets.all(3),
+                child: Row(
+                  children: [
+                    for (final tab in const [
+                      (ShareMode.readOnlySnapshot, 'Snapshot'),
+                      (ShareMode.liveInvite, 'Invite'),
+                      (ShareMode.disappearingTimer, 'Auto-Delete'),
+                    ])
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() {
+                            _mode = tab.$1;
+                            _generated = null;
+                          }),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            decoration: BoxDecoration(
+                              color: _mode == tab.$1
+                                  ? c.sidebar
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              tab.$2,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: _mode == tab.$1
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: _mode == tab.$1
+                                    ? c.textPrimary
+                                    : c.textSubtle,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
               const SizedBox(height: 12),
               Text(
                 switch (_mode) {
                   ShareMode.readOnlySnapshot =>
-                    'Encrypts a frozen chat snapshot client-side. The decryption key stays in the URL #fragment so the server never sees it.',
+                    'Freezes this chat into a client-encrypted link. The key stays in #fragment so the server never sees it.',
                   ShareMode.liveInvite =>
-                    'Creates a temporary join link for this live conversation that auto-revokes on expiry or max uses.',
+                    'Generates a temporary invite link that auto-expires after the timer or max uses.',
                   ShareMode.disappearingTimer =>
-                    'Sets a per-chat auto-delete timer for new messages sent in this conversation.',
+                    'Automatically deletes new messages in this chat after the selected timer.',
                 },
-                style: TextStyle(fontSize: 13, color: colors.subtleText),
+                style: TextStyle(fontSize: 13, color: c.textSubtle),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Duration / Expiry',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-              ),
-              const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final option in const [
-                    (Duration(minutes: 5), '5 min'),
-                    (Duration(hours: 1), '1 hour'),
-                    (Duration(hours: 24), '24 hours'),
-                    (Duration(days: 7), '7 days'),
+                  for (final opt in const [
+                    (Duration(minutes: 5), '5m'),
+                    (Duration(hours: 1), '1h'),
+                    (Duration(hours: 24), '24h'),
+                    (Duration(days: 7), '7d'),
                   ])
-                    ChoiceChip(
-                      label: Text(option.$2),
-                      selected: _ttl == option.$1,
-                      onSelected: (_) => setState(() => _ttl = option.$1),
+                    _PillOption(
+                      label: opt.$2,
+                      selected: _ttl == opt.$1,
+                      onTap: () => setState(() => _ttl = opt.$1),
                     ),
                 ],
               ),
               if (_mode == ShareMode.liveInvite) ...[
-                const SizedBox(height: 14),
-                const Text(
-                  'Max Uses',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                const SizedBox(height: 12),
+                Text(
+                  'Max uses',
+                  style: TextStyle(fontSize: 12, color: c.textSubtle),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
                   children: [
                     for (final uses in const [1, 5, 25])
-                      ChoiceChip(
-                        label: Text('$uses'),
+                      _PillOption(
+                        label: '$uses',
                         selected: _maxUses == uses,
-                        onSelected: (_) => setState(() => _maxUses = uses),
+                        onTap: () => setState(() => _maxUses = uses),
                       ),
                   ],
                 ),
               ],
               if (_generated != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppPalette.encrypted.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: AppPalette.encrypted.withValues(alpha: 0.4),
-                    ),
+                    color: c.inputFill,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Row(
                     children: [
-                      Text(
-                        _mode == ShareMode.disappearingTimer
-                            ? 'Disappearing timer updated!'
-                            : 'Expiring link created (Phase 1 mock):',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12.5,
-                          color: AppPalette.encrypted,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      SelectableText(
-                        _generated!.url,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12,
-                        ),
-                      ),
-                      if (_mode != ShareMode.disappearingTimer) ...[
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed: () {
-                              Clipboard.setData(
-                                ClipboardData(text: _generated!.url),
-                              );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Link copied to clipboard'),
-                                ),
-                              );
-                            },
-                            icon: const Icon(Icons.copy_rounded, size: 16),
-                            label: const Text('Copy link'),
+                      Expanded(
+                        child: SelectableText(
+                          _mode == ShareMode.disappearingTimer
+                              ? 'Timer applied!'
+                              : _generated!.url,
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 11.5,
+                            color: c.textPrimary,
                           ),
                         ),
-                      ],
+                      ),
+                      if (_mode != ShareMode.disappearingTimer)
+                        IconButton(
+                          tooltip: 'Copy',
+                          onPressed: () {
+                            Clipboard.setData(
+                              ClipboardData(text: _generated!.url),
+                            );
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Link copied'),
+                                duration: Duration(seconds: 1),
+                              ),
+                            );
+                          },
+                          icon: Icon(Icons.copy_rounded, size: 18, color: c.accent),
+                        ),
                     ],
                   ),
                 ),
               ],
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (_mode == ShareMode.disappearingTimer)
+                    TextButton(
+                      onPressed: () {
+                        widget.viewModel
+                            .setDisappearingTimer(widget.thread.id, null);
+                        Navigator.pop(context);
+                      },
+                      child: const Text('Turn off'),
+                    ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: c.accent,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: _generate,
+                    child: Text(
+                      _mode == ShareMode.disappearingTimer
+                          ? 'Apply Timer'
+                          : 'Generate Link',
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
       ),
-      actions: [
-        if (_mode == ShareMode.disappearingTimer)
-          TextButton(
-            onPressed: () {
-              widget.viewModel.setDisappearingTimer(widget.thread.id, null);
-              Navigator.pop(context);
-            },
-            child: const Text('Turn off timer'),
-          ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
+    );
+  }
+}
+
+class _PillOption extends StatelessWidget {
+  const _PillOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? c.accent : c.inputFill,
+          borderRadius: BorderRadius.circular(10),
         ),
-        FilledButton(
-          onPressed: _generate,
-          child: Text(
-            _mode == ShareMode.disappearingTimer
-                ? 'Apply Timer'
-                : 'Generate Link',
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: selected ? Colors.white : c.textPrimary,
           ),
         ),
-      ],
+      ),
     );
   }
 }

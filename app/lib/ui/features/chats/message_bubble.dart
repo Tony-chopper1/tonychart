@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:tonychart/domain/models/models.dart';
 import 'package:tonychart/ui/core/app_theme.dart';
 
+/// Telegram-style grouped message bubble with inline timestamp, tail, and hover actions.
 class MessageBubble extends StatefulWidget {
   const MessageBubble({
     super.key,
     required this.message,
     required this.showSenderName,
+    required this.isFirstInGroup,
+    required this.isLastInGroup,
     required this.onReply,
   });
 
   final ChatMessage message;
   final bool showSenderName;
+  final bool isFirstInGroup;
+  final bool isLastInGroup;
   final VoidCallback onReply;
 
   @override
@@ -21,233 +27,371 @@ class MessageBubble extends StatefulWidget {
 
 class _MessageBubbleState extends State<MessageBubble> {
   bool _stegoRevealed = false;
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
     final msg = widget.message;
-    final colors = ChatBubbleColors.of(context);
-    final isOutgoing = msg.isOutgoing;
+    final c = TonyColors.of(context);
+    final isOut = msg.isOutgoing;
     final timeStr = DateFormat('HH:mm').format(msg.timestamp);
-    final bubbleColor = isOutgoing ? colors.outgoing : colors.incoming;
-    final metaColor = isOutgoing ? colors.outgoingMeta : colors.subtleText;
+    final metaColor = isOut ? c.metaOutgoing : c.textSubtle;
 
-    return Align(
-      alignment: isOutgoing ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: GestureDetector(
-          onLongPress: widget.onReply,
-          child: Container(
-            margin: const EdgeInsets.symmetric(vertical: 3, horizontal: 14),
-            padding: msg.kind == MessageKind.sticker
-                ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
-                : const EdgeInsets.fromLTRB(12, 8, 12, 6),
-            decoration: msg.kind == MessageKind.sticker
-                ? null
-                : BoxDecoration(
-                    color: bubbleColor,
-                    borderRadius: BorderRadius.only(
-                      topLeft: const Radius.circular(14),
-                      topRight: const Radius.circular(14),
-                      bottomLeft: Radius.circular(isOutgoing ? 14 : 4),
-                      bottomRight: Radius.circular(isOutgoing ? 4 : 14),
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.06),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
+    final topPad = widget.isFirstInGroup ? 5.0 : 1.5;
+    final bottomPad = widget.isLastInGroup ? 5.0 : 1.5;
+
+    final radius = BorderRadius.only(
+      topLeft: Radius.circular(!isOut && !widget.isFirstInGroup ? 6 : 16),
+      topRight: Radius.circular(isOut && !widget.isFirstInGroup ? 6 : 16),
+      bottomLeft: Radius.circular(!isOut && widget.isLastInGroup ? 4 : 16),
+      bottomRight: Radius.circular(isOut && widget.isLastInGroup ? 4 : 16),
+    );
+
+    final metaWidget = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (msg.isSilent) ...[
+          Icon(Icons.notifications_off_outlined, size: 12, color: metaColor),
+          const SizedBox(width: 3),
+        ],
+        if (msg.scheduledFor != null) ...[
+          Icon(Icons.schedule_rounded, size: 12, color: metaColor),
+          const SizedBox(width: 3),
+        ],
+        if (msg.disappearsAfter != null) ...[
+          Icon(Icons.timer_outlined, size: 12, color: metaColor),
+          const SizedBox(width: 3),
+        ],
+        Text(
+          timeStr,
+          style: TextStyle(fontSize: 11, color: metaColor),
+        ),
+        if (isOut) ...[
+          const SizedBox(width: 3),
+          Icon(
+            msg.status == MessageStatus.scheduled
+                ? Icons.schedule_send_rounded
+                : Icons.done_all_rounded,
+            size: 14.5,
+            color: metaColor,
+          ),
+        ],
+      ],
+    );
+
+    Widget bubbleBody;
+    if (msg.kind == MessageKind.sticker) {
+      bubbleBody = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14, right: 6),
+            child: Text(
+              msg.stickerEmoji ?? msg.text,
+              style: const TextStyle(fontSize: 82, height: 1.0),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: c.datePill,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: DefaultTextStyle(
+                style: const TextStyle(color: Colors.white, fontSize: 11),
+                child: IconTheme(
+                  data: const IconThemeData(color: Colors.white, size: 13),
+                  child: metaWidget,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    } else if (msg.kind == MessageKind.gif) {
+      bubbleBody = ClipRRect(
+        borderRadius: radius,
+        child: Container(
+          width: 240,
+          height: 136,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [c.accent, AppPalette.violet],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: Stack(
+            children: [
+              Center(
+                child: Text(
+                  (msg.gifTag ?? 'GIF').toUpperCase(),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
+                    fontSize: 17,
                   ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (widget.showSenderName && !isOutgoing)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 3),
-                    child: Text(
-                      msg.senderName,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
+                ),
+              ),
+              Positioned(
+                top: 8,
+                left: 8,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.black45,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'GIF',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                if (msg.replyToPreview != null)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border(
-                        left: BorderSide(
-                          color: Theme.of(context).colorScheme.primary,
-                          width: 3,
-                        ),
-                      ),
-                    ),
-                    child: Text(
-                      msg.replyToPreview!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: metaColor),
+                ),
+              ),
+              Positioned(
+                right: 8,
+                bottom: 8,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.black45,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: DefaultTextStyle(
+                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                    child: IconTheme(
+                      data: const IconThemeData(color: Colors.white, size: 13),
+                      child: metaWidget,
                     ),
                   ),
-                switch (msg.kind) {
-                  MessageKind.sticker => Text(
-                      msg.stickerEmoji ?? msg.text,
-                      style: const TextStyle(fontSize: 58, height: 1.1),
-                    ),
-                  MessageKind.gif => Container(
-                      width: 210,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else {
+      bubbleBody = Container(
+        decoration: BoxDecoration(
+          color: isOut ? c.outgoingBubble : c.incomingBubble,
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 3,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.fromLTRB(12, 7, 10, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (widget.showSenderName && !isOut && widget.isFirstInGroup)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  msg.senderName,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: c.accent,
+                  ),
+                ),
+              ),
+            if (msg.replyToPreview != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                decoration: BoxDecoration(
+                  color: c.accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border(left: BorderSide(color: c.accent, width: 2.5)),
+                ),
+                child: Text(
+                  msg.replyToPreview!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: c.textPrimary),
+                ),
+              ),
+            if (msg.kind == MessageKind.stegoImage)
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => setState(() => _stegoRevealed = !_stegoRevealed),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 240,
                       height: 112,
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Theme.of(context).colorScheme.primary,
-                            AppPalette.stealth,
-                          ],
+                        borderRadius: BorderRadius.circular(10),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF283E51), Color(0xFF4B79A1)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
-                        borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Stack(
+                      alignment: Alignment.center,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Center(
-                            child: Text(
-                              (msg.gifTag ?? 'GIF').toUpperCase(),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1.1,
-                                fontSize: 16,
-                              ),
-                            ),
+                          Icon(
+                            _stegoRevealed
+                                ? Icons.visibility_rounded
+                                : Icons.image_search_rounded,
+                            color: Colors.white70,
+                            size: 28,
                           ),
-                          Positioned(
-                            top: 8,
-                            left: 8,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.black54,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Text(
-                                'GIF · E2EE',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _stegoRevealed
+                                ? 'Hidden message revealed'
+                                : 'Tap image to decode hidden note',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  MessageKind.stegoImage => InkWell(
-                      onTap: () =>
-                          setState(() => _stegoRevealed = !_stegoRevealed),
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        width: 240,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppPalette.stealth.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: AppPalette.stealth.withValues(alpha: 0.45),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Row(
-                              children: [
-                                Icon(
-                                  Icons.image_search_rounded,
-                                  size: 16,
-                                  color: AppPalette.stealth,
-                                ),
-                                SizedBox(width: 6),
-                                Text(
-                                  'Steganography Image',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppPalette.stealth,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              _stegoRevealed
-                                  ? 'Decoded hidden note: "${msg.text}"'
-                                  : 'Tap to reveal encrypted payload hidden inside pixels.',
-                              style: const TextStyle(fontSize: 13.5),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  MessageKind.text => Text(
-                      msg.text,
-                      style: const TextStyle(fontSize: 14.5, height: 1.32),
-                    ),
-                },
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (msg.isSilent) ...[
-                      Icon(
-                        Icons.notifications_off_outlined,
-                        size: 12,
-                        color: metaColor,
-                      ),
-                      const SizedBox(width: 4),
-                    ],
-                    if (msg.scheduledFor != null) ...[
-                      Icon(Icons.schedule_rounded, size: 12, color: metaColor),
-                      const SizedBox(width: 4),
-                    ],
-                    if (msg.disappearsAfter != null) ...[
-                      const Icon(
-                        Icons.timer_outlined,
-                        size: 12,
-                        color: AppPalette.warning,
-                      ),
-                      const SizedBox(width: 4),
-                    ],
+                    const SizedBox(height: 6),
                     Text(
-                      timeStr,
-                      style: TextStyle(fontSize: 11, color: metaColor),
-                    ),
-                    if (isOutgoing) ...[
-                      const SizedBox(width: 4),
-                      Icon(
-                        msg.status == MessageStatus.scheduled
-                            ? Icons.schedule_send_rounded
-                            : Icons.done_all_rounded,
-                        size: 14,
-                        color: metaColor,
+                      _stegoRevealed
+                          ? msg.text
+                          : 'sunset.png · encrypted payload inside',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontStyle: _stegoRevealed
+                            ? FontStyle.normal
+                            : FontStyle.italic,
+                        color: c.textPrimary,
                       ),
-                    ],
+                    ),
+                    const SizedBox(height: 3),
+                    Align(alignment: Alignment.centerRight, child: metaWidget),
                   ],
                 ),
-              ],
-            ),
+              )
+            else
+              Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                spacing: 10,
+                runSpacing: 2,
+                children: [
+                  Text(
+                    msg.text,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      height: 1.32,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 1),
+                    child: metaWidget,
+                  ),
+                ],
+              ),
+          ],
+        ),
+      );
+    }
+
+    final actions = AnimatedOpacity(
+      duration: const Duration(milliseconds: 120),
+      opacity: _hovered ? 1 : 0,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _MiniActionIcon(
+            icon: Icons.reply_rounded,
+            tooltip: 'Reply',
+            onTap: widget.onReply,
           ),
+          if (msg.kind == MessageKind.text)
+            _MiniActionIcon(
+              icon: Icons.copy_rounded,
+              tooltip: 'Copy',
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: msg.text));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Copied'),
+                    duration: Duration(seconds: 1),
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, topPad, 16, bottomPad),
+        child: Row(
+          mainAxisAlignment:
+              isOut ? MainAxisAlignment.end : MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            if (isOut) ...[actions, const SizedBox(width: 6)],
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: GestureDetector(
+                  onLongPress: widget.onReply,
+                  child: bubbleBody,
+                ),
+              ),
+            ),
+            if (!isOut) ...[const SizedBox(width: 6), actions],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniActionIcon extends StatelessWidget {
+  const _MiniActionIcon({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(5),
+          child: Icon(icon, size: 16, color: c.textSubtle),
         ),
       ),
     );

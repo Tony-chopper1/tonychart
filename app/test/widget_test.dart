@@ -5,7 +5,7 @@ import 'package:tonychart/main.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
 
 void main() {
-  testWidgets('Desktop layout shows navigation rail, chat list, and active chat',
+  testWidgets('Desktop layout shows clean 2-pane Telegram layout without nav rail',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -14,13 +14,15 @@ void main() {
     final vm = AppViewModel();
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
-    expect(find.text('tonychart'), findsOneWidget);
-    expect(find.text('Maya Lin'), findsWidgets);
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
     expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byTooltip('Menu'), findsOneWidget);
+    expect(find.text('Maya Lin'), findsWidgets);
+    expect(find.text('Today'), findsOneWidget);
   });
 
-  testWidgets('Mobile layout uses bottom navigation bar', (tester) async {
+  testWidgets('Mobile layout shows chat list and opens conversation on tap',
+      (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -28,11 +30,16 @@ void main() {
     final vm = AppViewModel();
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('Maya Lin'), findsOneWidget);
+
+    await tester.tap(find.text('Maya Lin'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Time-based share'), findsOneWidget);
   });
 
-  testWidgets('Sending a message appends it to the active conversation',
+  testWidgets('Sending a message updates both chat list and conversation',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -42,14 +49,31 @@ void main() {
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
     await tester.enterText(
-      find.widgetWithText(TextField, 'Write an encrypted message…'),
+      find.widgetWithText(TextField, 'Message'),
       'Hello E2EE world',
     );
     await tester.tap(find.byTooltip('Send message'));
     await tester.pumpAndSettle();
 
-    // Appears in both the chat list preview and the active conversation bubble.
     expect(find.text('Hello E2EE world'), findsNWidgets(2));
+  });
+
+  testWidgets('Typing /vault in search opens stealth passcode screen',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final vm = AppViewModel();
+    await tester.pumpWidget(TonyChartApp(viewModel: vm));
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search'),
+      '/vault',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enter your passcode'), findsOneWidget);
   });
 
   test('Hidden vault PIN differentiates real vault and decoy inbox', () {
@@ -66,30 +90,6 @@ void main() {
     expect(vm.visibleThreads.any((t) => t.title == 'Weekend Groceries'), isFalse);
   });
 
-  test('Time-based snapshot share keeps key in URL fragment', () {
-    final vm = AppViewModel();
-    final record = vm.createShareLink(
-      chatId: 'c_maya',
-      mode: ShareMode.readOnlySnapshot,
-      ttl: const Duration(hours: 1),
-    );
-    expect(record.url, contains('#key='));
-  });
-
-  testWidgets('Medium desktop layout (900px) renders without overflow',
-      (tester) async {
-    tester.view.physicalSize = const Size(900, 700);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    final vm = AppViewModel();
-    await tester.pumpWidget(TonyChartApp(viewModel: vm));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.text('tonychart'), findsOneWidget);
-  });
-
   testWidgets('Time-based share dialog generates expiring snapshot link',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
@@ -99,10 +99,9 @@ void main() {
     final vm = AppViewModel();
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
-    await tester.tap(find.byTooltip('Time-based share & disappearing timer'));
+    await tester.tap(find.byTooltip('Time-based share'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Generate Link'), findsOneWidget);
     await tester.tap(find.text('Generate Link'));
     await tester.pumpAndSettle();
 

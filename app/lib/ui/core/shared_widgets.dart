@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Circular monogram avatar with optional online dot and E2EE/bot badge.
+/// Soft Telegram-style gradient avatar with crisp online indicator dot.
 class UserAvatar extends StatelessWidget {
   const UserAvatar({
     super.key,
@@ -10,6 +10,7 @@ class UserAvatar extends StatelessWidget {
     this.isOnline = false,
     this.isBot = false,
     this.isGroup = false,
+    this.onlineBorderColor,
   });
 
   final String name;
@@ -18,6 +19,7 @@ class UserAvatar extends StatelessWidget {
   final bool isOnline;
   final bool isBot;
   final bool isGroup;
+  final Color? onlineBorderColor;
 
   String get _initials {
     final parts = name.trim().split(RegExp(r'\s+'));
@@ -28,41 +30,64 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hsl = HSLColor.fromColor(color);
+    final lighter =
+        hsl.withLightness((hsl.lightness + 0.14).clamp(0.0, 0.92)).toColor();
+
     return SizedBox(
       width: radius * 2,
       height: radius * 2,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          CircleAvatar(
-            radius: radius,
-            backgroundColor: color,
+          Container(
+            width: radius * 2,
+            height: radius * 2,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [lighter, color],
+              ),
+            ),
+            alignment: Alignment.center,
             child: isBot
-                ? Icon(Icons.smart_toy_rounded, color: Colors.white, size: radius)
+                ? Icon(
+                    Icons.smart_toy_rounded,
+                    color: Colors.white,
+                    size: radius * 0.98,
+                  )
                 : isGroup
-                    ? Icon(Icons.group_rounded, color: Colors.white, size: radius)
+                    ? Icon(
+                        Icons.group_rounded,
+                        color: Colors.white,
+                        size: radius * 1.0,
+                      )
                     : Text(
                         _initials,
                         style: TextStyle(
                           color: Colors.white,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           fontSize: radius * 0.72,
+                          letterSpacing: 0.2,
                         ),
                       ),
           ),
-          if (isOnline && !isBot)
+          if (isOnline && !isBot && !isGroup)
             Positioned(
               right: 0,
               bottom: 0,
               child: Container(
-                width: radius * 0.56,
-                height: radius * 0.56,
+                width: radius * 0.54,
+                height: radius * 0.54,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2ECC71),
+                  color: const Color(0xFF4DCD5E),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: Theme.of(context).colorScheme.surface,
-                    width: 2,
+                    color: onlineBorderColor ??
+                        Theme.of(context).colorScheme.surface,
+                    width: 2.2,
                   ),
                 ),
               ),
@@ -73,42 +98,72 @@ class UserAvatar extends StatelessWidget {
   }
 }
 
-/// Small inline pill showing end-to-end encryption or feature status.
-class StatusPill extends StatelessWidget {
-  const StatusPill({
+/// Telegram-style colored rounded-square leading icon for settings & drawer rows.
+class SettingIconBadge extends StatelessWidget {
+  const SettingIconBadge({
     super.key,
-    required this.label,
     required this.icon,
     required this.color,
+    this.size = 30,
   });
 
-  final String label;
   final IconData icon;
   final Color color;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      width: size,
+      height: size,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        color: color,
+        borderRadius: BorderRadius.circular(size * 0.26),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: color),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: color,
-            ),
+      alignment: Alignment.center,
+      child: Icon(icon, color: Colors.white, size: size * 0.58),
+    );
+  }
+}
+
+/// Compact 8x8 color identicon representing an E2EE safety fingerprint visually.
+class SafetyIdenticon extends StatelessWidget {
+  const SafetyIdenticon({super.key, required this.fingerprint, this.size = 56});
+
+  final String fingerprint;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final seed = fingerprint.codeUnits.fold<int>(7, (a, b) => a * 31 + b);
+    const palette = [
+      Color(0xFF2B5278),
+      Color(0xFF5EB5F7),
+      Color(0xFF4DCD5E),
+      Color(0xFF8C7AE6),
+      Color(0xFF17212B),
+      Color(0xFF26A69A),
+    ];
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: GridView.builder(
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
           ),
-        ],
+          itemCount: 16,
+          itemBuilder: (_, index) {
+            final col = index % 4;
+            final row = index ~/ 4;
+            final mirrored = col > 1 ? 3 - col : col;
+            final idx = (seed + row * 7 + mirrored * 13) % palette.length;
+            return ColoredBox(color: palette[idx.abs()]);
+          },
+        ),
       ),
     );
   }

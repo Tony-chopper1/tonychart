@@ -1,168 +1,269 @@
 import 'package:flutter/material.dart';
 import 'package:tonychart/ui/core/app_theme.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
+import 'package:tonychart/ui/core/shared_widgets.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.viewModel});
+  const SettingsScreen({super.key, required this.viewModel, this.onBack});
 
   final AppViewModel viewModel;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
     final devices = viewModel.devices;
-    final colors = ChatBubbleColors.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings & Privacy')),
+      backgroundColor: c.surfaceSheet,
+      appBar: AppBar(
+        backgroundColor: c.header,
+        leading: onBack != null
+            ? IconButton(
+                icon: Icon(Icons.arrow_back_rounded, color: c.textSubtle),
+                onPressed: onBack,
+              )
+            : null,
+        title: const Text('Settings'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: c.hairline),
+        ),
+      ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 780),
+          constraints: const BoxConstraints(maxWidth: 680),
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             children: [
-              Card(
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: AppPalette.primary,
-                    child: Icon(Icons.person_rounded, color: Colors.white),
-                  ),
-                  title: Text(
-                    viewModel.currentUsername,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: const Text('E2EE identity active · Phase 1 mock'),
-                  trailing: TextButton(
-                    onPressed: viewModel.signOut,
-                    child: const Text('Sign out'),
-                  ),
+              // Account header card
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: c.sidebar,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Card(
-                child: Column(
+                child: Row(
                   children: [
-                    SwitchListTile(
-                      secondary: const Icon(Icons.dark_mode_outlined),
-                      title: const Text('Dark theme'),
-                      value: viewModel.isDarkMode,
-                      onChanged: (_) => viewModel.toggleTheme(),
+                    UserAvatar(
+                      name: viewModel.currentUsername,
+                      color: AppPalette.blueLight,
+                      radius: 28,
                     ),
-                    const Divider(height: 1),
-                    SwitchListTile(
-                      secondary: const Icon(Icons.screenshot_outlined),
-                      title: const Text('Anti-screenshot protection'),
-                      subtitle: const Text(
-                        'Blocks screen capture hooks (native enforcement in Phase 5).',
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            viewModel.currentUsername,
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Zero-knowledge identity active',
+                            style: TextStyle(fontSize: 13, color: c.textSubtle),
+                          ),
+                        ],
                       ),
-                      value: viewModel.antiScreenshotEnabled,
-                      onChanged: viewModel.setAntiScreenshot,
                     ),
-                    const Divider(height: 1),
-                    SwitchListTile(
-                      secondary: const Icon(Icons.blur_on_rounded),
-                      title: const Text('Privacy blur overlay'),
-                      subtitle: const Text('Obscures chats when app loses focus.'),
-                      value: viewModel.privacyBlurEnabled,
-                      onChanged: viewModel.setPrivacyBlur,
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(
-                        Icons.warning_amber_rounded,
-                        color: AppPalette.danger,
-                      ),
-                      title: const Text('Panic lock now'),
-                      subtitle: const Text(
-                        'Locks hidden vault and hides all chats instantly.',
-                      ),
-                      trailing: OutlinedButton(
-                        onPressed: viewModel.triggerPanicLock,
-                        child: const Text('Lock'),
+                    TextButton(
+                      onPressed: viewModel.signOut,
+                      child: const Text(
+                        'Log out',
+                        style: TextStyle(color: AppPalette.red),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.devices_rounded, size: 19),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Linked Devices',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          const Spacer(),
-                          TextButton.icon(
-                            onPressed: () =>
-                                viewModel.setSection(AppSection.qrLink),
-                            icon: const Icon(Icons.qr_code_2_rounded, size: 16),
-                            label: const Text('Link Desktop QR'),
-                          ),
-                        ],
-                      ),
-                      for (final device in devices)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            device.platform.contains('Android') ||
-                                    device.platform.contains('iOS')
-                                ? Icons.smartphone_rounded
-                                : Icons.laptop_rounded,
-                          ),
-                          title: Text(device.name),
-                          subtitle:
-                              Text('${device.platform} · ${device.lastActive}'),
-                          trailing: device.isCurrent
-                              ? Text(
-                                  'This device',
-                                  style: TextStyle(
-                                    color: colors.subtleText,
-                                    fontSize: 12,
-                                  ),
-                                )
-                              : TextButton(
-                                  onPressed: () =>
-                                      viewModel.unlinkDevice(device.id),
-                                  child: const Text('Unlink'),
-                                ),
-                        ),
-                    ],
+              const SizedBox(height: 16),
+
+              // Appearance & Privacy group
+              const _SectionLabel('Privacy & Appearance'),
+              _SettingsGroup(
+                children: [
+                  SwitchListTile(
+                    secondary: const SettingIconBadge(
+                      icon: Icons.dark_mode_rounded,
+                      color: Color(0xFF5865F2),
+                    ),
+                    title: const Text('Dark Mode'),
+                    value: viewModel.isDarkMode,
+                    onChanged: (_) => viewModel.toggleTheme(),
                   ),
-                ),
+                  SwitchListTile(
+                    secondary: const SettingIconBadge(
+                      icon: Icons.screenshot_rounded,
+                      color: AppPalette.green,
+                    ),
+                    title: const Text('Anti-screenshot protection'),
+                    value: viewModel.antiScreenshotEnabled,
+                    onChanged: viewModel.setAntiScreenshot,
+                  ),
+                  SwitchListTile(
+                    secondary: const SettingIconBadge(
+                      icon: Icons.blur_on_rounded,
+                      color: AppPalette.teal,
+                    ),
+                    title: const Text('Privacy blur overlay'),
+                    value: viewModel.privacyBlurEnabled,
+                    onChanged: viewModel.setPrivacyBlur,
+                  ),
+                  ListTile(
+                    leading: const SettingIconBadge(
+                      icon: Icons.visibility_off_rounded,
+                      color: AppPalette.violet,
+                    ),
+                    title: const Text('Passcode & Hidden Vault'),
+                    subtitle: Text(
+                      'Configure real & decoy PIN (or type /vault in search)',
+                      style: TextStyle(fontSize: 12, color: c.textSubtle),
+                    ),
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: c.textSubtle,
+                    ),
+                    onTap: () => viewModel.setSection(AppSection.vault),
+                  ),
+                  ListTile(
+                    leading: const SettingIconBadge(
+                      icon: Icons.warning_amber_rounded,
+                      color: AppPalette.red,
+                    ),
+                    title: const Text('Panic lock now'),
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: c.textSubtle,
+                    ),
+                    onTap: viewModel.triggerPanicLock,
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Zero-Knowledge Recovery Phrase (mock)',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+              const SizedBox(height: 16),
+
+              // Linked Devices group
+              const _SectionLabel('Devices'),
+              _SettingsGroup(
+                children: [
+                  ListTile(
+                    leading: const SettingIconBadge(
+                      icon: Icons.qr_code_2_rounded,
+                      color: AppPalette.blueLight,
+                    ),
+                    title: const Text('Link Desktop Device (QR)'),
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: c.textSubtle,
+                    ),
+                    onTap: () => viewModel.setSection(AppSection.qrLink),
+                  ),
+                  for (final device in devices)
+                    ListTile(
+                      leading: SettingIconBadge(
+                        icon: device.platform.contains('Android') ||
+                                device.platform.contains('iOS')
+                            ? Icons.smartphone_rounded
+                            : Icons.laptop_rounded,
+                        color: AppPalette.orange,
                       ),
-                      const SizedBox(height: 6),
-                      SelectableText(
-                        viewModel.recoveryPhrase,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12,
-                        ),
+                      title: Text(device.name),
+                      subtitle: Text(
+                        '${device.platform} · ${device.lastActive}',
+                        style: TextStyle(fontSize: 12, color: c.textSubtle),
                       ),
-                    ],
+                      trailing: device.isCurrent
+                          ? Text(
+                              'Current',
+                              style: TextStyle(
+                                color: c.accent,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            )
+                          : TextButton(
+                              onPressed: () =>
+                                  viewModel.unlinkDevice(device.id),
+                              child: const Text('Terminate'),
+                            ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Recovery key
+              const _SectionLabel('Recovery Key'),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: c.sidebar,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: SelectableText(
+                  viewModel.recoveryPhrase,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 12.5,
+                    color: c.textPrimary,
                   ),
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.6,
+          color: c.textSubtle,
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsGroup extends StatelessWidget {
+  const _SettingsGroup({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: c.sidebar,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) Divider(height: 1, indent: 60, color: c.hairline),
+            children[i],
+          ],
+        ],
       ),
     );
   }
