@@ -45,7 +45,7 @@ class _VaultScreenState extends State<VaultScreen> {
     final vaultState = widget.viewModel.vaultState;
 
     return Scaffold(
-      backgroundColor: c.surfaceSheet,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: c.header,
         leading: widget.onBack != null

@@ -151,7 +151,7 @@ class _BotsScreenState extends State<BotsScreen> {
     final bots = widget.viewModel.bots;
 
     return Scaffold(
-      backgroundColor: c.surfaceSheet,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: c.header,
         leading: widget.onBack != null

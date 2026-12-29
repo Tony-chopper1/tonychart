@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-enum ChatFolder { all, personal, groups, bots, hidden }
+enum ChatFolder { all, unread, personal, groups, bots, hidden }
 
-enum MessageKind { text, sticker, gif, stegoImage }
+enum MessageKind { text, sticker, gif, stegoImage, file }
 
 enum MessageStatus { sending, sent, delivered, read, scheduled }
 
@@ -28,6 +28,9 @@ class ChatMessage {
     this.gifTag,
     this.isStegoHidden = false,
     this.disappearsAfter,
+    this.reactions = const {},
+    this.attachmentName,
+    this.attachmentMeta,
   });
 
   final String id;
@@ -45,6 +48,32 @@ class ChatMessage {
   final String? gifTag;
   final bool isStegoHidden;
   final Duration? disappearsAfter;
+  final Map<String, int> reactions;
+  final String? attachmentName;
+  final String? attachmentMeta;
+
+  ChatMessage copyWith({Map<String, int>? reactions}) {
+    return ChatMessage(
+      id: id,
+      chatId: chatId,
+      senderName: senderName,
+      isOutgoing: isOutgoing,
+      text: text,
+      timestamp: timestamp,
+      kind: kind,
+      status: status,
+      isSilent: isSilent,
+      scheduledFor: scheduledFor,
+      replyToPreview: replyToPreview,
+      stickerEmoji: stickerEmoji,
+      gifTag: gifTag,
+      isStegoHidden: isStegoHidden,
+      disappearsAfter: disappearsAfter,
+      reactions: reactions ?? this.reactions,
+      attachmentName: attachmentName,
+      attachmentMeta: attachmentMeta,
+    );
+  }
 }
 
 @immutable

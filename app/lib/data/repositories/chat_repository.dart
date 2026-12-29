@@ -108,6 +108,20 @@ class ChatRepository {
     );
   }
 
+  void toggleReaction({
+    required String chatId,
+    required String messageId,
+    required String emoji,
+  }) {
+    final list = _messagesByChat[chatId];
+    if (list == null) return;
+    final idx = list.indexWhere((m) => m.id == messageId);
+    if (idx == -1) return;
+    final current = Map<String, int>.from(list[idx].reactions);
+    current[emoji] = (current[emoji] ?? 0) + 1;
+    list[idx] = list[idx].copyWith(reactions: current);
+  }
+
   void setDisappearingTimer(String chatId, Duration? timer) {
     final index = _threads.indexWhere((t) => t.id == chatId);
     if (index == -1) return;

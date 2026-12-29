@@ -28,7 +28,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final c = TonyColors.of(context);
 
     return Scaffold(
-      backgroundColor: c.surfaceSheet,
+      backgroundColor: Colors.transparent,
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),

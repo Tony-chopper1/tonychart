@@ -15,7 +15,7 @@ class SettingsScreen extends StatelessWidget {
     final devices = viewModel.devices;
 
     return Scaffold(
-      backgroundColor: c.surfaceSheet,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: c.header,
         leading: onBack != null

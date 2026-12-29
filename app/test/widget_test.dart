@@ -5,7 +5,7 @@ import 'package:tonychart/main.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
 
 void main() {
-  testWidgets('Desktop layout shows clean 2-pane Telegram layout without nav rail',
+  testWidgets('Desktop layout renders floating liquid-glass 3-panel shell',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -14,14 +14,15 @@ void main() {
     final vm = AppViewModel();
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
-    expect(find.byType(NavigationRail), findsNothing);
-    expect(find.byType(NavigationBar), findsNothing);
-    expect(find.byTooltip('Menu'), findsOneWidget);
+    expect(find.text('Tonychart'), findsOneWidget);
+    expect(find.text('New Chat'), findsOneWidget);
     expect(find.text('Maya Lin'), findsWidgets);
     expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Share'), findsOneWidget);
+    expect(find.text('liquid-shader-v3.fig'), findsOneWidget);
   });
 
-  testWidgets('Mobile layout shows chat list and opens conversation on tap',
+  testWidgets('Mobile layout shows floating glass chat list and dock',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -30,13 +31,11 @@ void main() {
     final vm = AppViewModel();
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
-    expect(find.byType(NavigationBar), findsNothing);
-    expect(find.text('Maya Lin'), findsOneWidget);
-
+    expect(find.text('Tonychart'), findsOneWidget);
     await tester.tap(find.text('Maya Lin'));
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Time-based share'), findsOneWidget);
+    expect(find.text('Share'), findsOneWidget);
   });
 
   testWidgets('Sending a message updates both chat list and conversation',
@@ -49,13 +48,13 @@ void main() {
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
     await tester.enterText(
-      find.widgetWithText(TextField, 'Message'),
-      'Hello E2EE world',
+      find.widgetWithText(TextField, 'Write a message to Maya Lin…'),
+      'Hello glass world',
     );
     await tester.tap(find.byTooltip('Send message'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Hello E2EE world'), findsNWidgets(2));
+    expect(find.text('Hello glass world'), findsNWidgets(2));
   });
 
   testWidgets('Typing /vault in search opens stealth passcode screen',
@@ -68,7 +67,7 @@ void main() {
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
     await tester.enterText(
-      find.widgetWithText(TextField, 'Search'),
+      find.widgetWithText(TextField, 'Search chats, @handles…'),
       '/vault',
     );
     await tester.pumpAndSettle();

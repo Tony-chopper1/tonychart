@@ -4,7 +4,8 @@ import 'package:intl/intl.dart';
 import 'package:tonychart/domain/models/models.dart';
 import 'package:tonychart/ui/core/app_theme.dart';
 
-/// Telegram-style grouped message bubble with inline timestamp, tail, and hover actions.
+/// Soft liquid-glass message bubble with steel-slate outgoing gradient,
+/// interactive reaction pills, and rich file attachment preview.
 class MessageBubble extends StatefulWidget {
   const MessageBubble({
     super.key,
@@ -13,6 +14,7 @@ class MessageBubble extends StatefulWidget {
     required this.isFirstInGroup,
     required this.isLastInGroup,
     required this.onReply,
+    required this.onReact,
   });
 
   final ChatMessage message;
@@ -20,6 +22,7 @@ class MessageBubble extends StatefulWidget {
   final bool isFirstInGroup;
   final bool isLastInGroup;
   final VoidCallback onReply;
+  final ValueChanged<String> onReact;
 
   @override
   State<MessageBubble> createState() => _MessageBubbleState();
@@ -37,14 +40,14 @@ class _MessageBubbleState extends State<MessageBubble> {
     final timeStr = DateFormat('HH:mm').format(msg.timestamp);
     final metaColor = isOut ? c.metaOutgoing : c.textSubtle;
 
-    final topPad = widget.isFirstInGroup ? 5.0 : 1.5;
-    final bottomPad = widget.isLastInGroup ? 5.0 : 1.5;
+    final topPad = widget.isFirstInGroup ? 8.0 : 2.0;
+    final bottomPad = widget.isLastInGroup ? 8.0 : 2.0;
 
     final radius = BorderRadius.only(
-      topLeft: Radius.circular(!isOut && !widget.isFirstInGroup ? 6 : 16),
-      topRight: Radius.circular(isOut && !widget.isFirstInGroup ? 6 : 16),
-      bottomLeft: Radius.circular(!isOut && widget.isLastInGroup ? 4 : 16),
-      bottomRight: Radius.circular(isOut && widget.isLastInGroup ? 4 : 16),
+      topLeft: Radius.circular(!isOut && !widget.isFirstInGroup ? 8 : 20),
+      topRight: Radius.circular(isOut && !widget.isFirstInGroup ? 8 : 20),
+      bottomLeft: Radius.circular(!isOut && widget.isLastInGroup ? 6 : 20),
+      bottomRight: Radius.circular(isOut && widget.isLastInGroup ? 6 : 20),
     );
 
     final metaWidget = Row(
@@ -64,7 +67,11 @@ class _MessageBubbleState extends State<MessageBubble> {
         ],
         Text(
           timeStr,
-          style: TextStyle(fontSize: 11, color: metaColor),
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: metaColor,
+          ),
         ),
         if (isOut) ...[
           const SizedBox(width: 3),
@@ -72,7 +79,7 @@ class _MessageBubbleState extends State<MessageBubble> {
             msg.status == MessageStatus.scheduled
                 ? Icons.schedule_send_rounded
                 : Icons.done_all_rounded,
-            size: 14.5,
+            size: 14,
             color: metaColor,
           ),
         ],
@@ -88,22 +95,22 @@ class _MessageBubbleState extends State<MessageBubble> {
             padding: const EdgeInsets.only(bottom: 14, right: 6),
             child: Text(
               msg.stickerEmoji ?? msg.text,
-              style: const TextStyle(fontSize: 82, height: 1.0),
+              style: const TextStyle(fontSize: 78, height: 1.0),
             ),
           ),
           Positioned(
             right: 0,
             bottom: 0,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
                 color: c.datePill,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: DefaultTextStyle(
-                style: const TextStyle(color: Colors.white, fontSize: 11),
+                style: TextStyle(color: c.datePillText, fontSize: 11),
                 child: IconTheme(
-                  data: const IconThemeData(color: Colors.white, size: 13),
+                  data: IconThemeData(color: c.datePillText, size: 13),
                   child: metaWidget,
                 ),
               ),
@@ -115,11 +122,11 @@ class _MessageBubbleState extends State<MessageBubble> {
       bubbleBody = ClipRRect(
         borderRadius: radius,
         child: Container(
-          width: 240,
+          width: 248,
           height: 136,
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [c.accent, AppPalette.violet],
+              colors: [c.selectedStart, AppPalette.violet],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -144,7 +151,7 @@ class _MessageBubbleState extends State<MessageBubble> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
-                    color: Colors.black45,
+                    color: Colors.black38,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: const Text(
@@ -164,7 +171,7 @@ class _MessageBubbleState extends State<MessageBubble> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
-                    color: Colors.black45,
+                    color: Colors.black38,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: DefaultTextStyle(
@@ -183,63 +190,152 @@ class _MessageBubbleState extends State<MessageBubble> {
     } else {
       bubbleBody = Container(
         decoration: BoxDecoration(
-          color: isOut ? c.outgoingBubble : c.incomingBubble,
+          gradient: isOut
+              ? LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [c.outgoingStart, c.outgoingEnd],
+                )
+              : null,
+          color: isOut ? null : c.incomingBubble,
           borderRadius: radius,
+          border: Border.all(
+            color: isOut
+                ? Colors.white.withValues(alpha: 0.22)
+                : c.panelBorder,
+            width: 1,
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 3,
-              offset: const Offset(0, 1),
+              color: isOut
+                  ? c.outgoingEnd.withValues(alpha: 0.24)
+                  : c.panelShadow.withValues(alpha: 0.12),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
             ),
           ],
         ),
-        padding: const EdgeInsets.fromLTRB(12, 7, 10, 6),
+        padding: const EdgeInsets.fromLTRB(15, 11, 14, 9),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (widget.showSenderName && !isOut && widget.isFirstInGroup)
               Padding(
-                padding: const EdgeInsets.only(bottom: 2),
+                padding: const EdgeInsets.only(bottom: 3),
                 child: Text(
                   msg.senderName,
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     color: c.accent,
                   ),
                 ),
               ),
             if (msg.replyToPreview != null)
               Container(
-                margin: const EdgeInsets.only(bottom: 5),
+                margin: const EdgeInsets.only(bottom: 6),
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: c.accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border(left: BorderSide(color: c.accent, width: 2.5)),
+                  color: (isOut ? Colors.white : c.accent)
+                      .withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border(
+                    left: BorderSide(
+                      color: isOut ? Colors.white70 : c.accent,
+                      width: 2.5,
+                    ),
+                  ),
                 ),
                 child: Text(
                   msg.replyToPreview!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: c.textPrimary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isOut ? Colors.white : c.textPrimary,
+                  ),
                 ),
               ),
-            if (msg.kind == MessageKind.stegoImage)
+            if (msg.kind == MessageKind.file) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: c.inputFill,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: AppPalette.blueLight,
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: const Icon(
+                        Icons.palette_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            msg.attachmentName ?? 'attachment.bin',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            msg.attachmentMeta ?? 'Encrypted file',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: c.textSubtle,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      msg.text,
+                      style: TextStyle(fontSize: 13.5, color: c.textPrimary),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Align(alignment: Alignment.centerRight, child: metaWidget),
+            ] else if (msg.kind == MessageKind.stegoImage)
               InkWell(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
                 onTap: () => setState(() => _stegoRevealed = !_stegoRevealed),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
                       width: 240,
-                      height: 112,
+                      height: 108,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
                         gradient: const LinearGradient(
-                          colors: [Color(0xFF283E51), Color(0xFF4B79A1)],
+                          colors: [Color(0xFF3E5574), Color(0xFF6B8FB8)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -252,18 +348,18 @@ class _MessageBubbleState extends State<MessageBubble> {
                             _stegoRevealed
                                 ? Icons.visibility_rounded
                                 : Icons.image_search_rounded,
-                            color: Colors.white70,
-                            size: 28,
+                            color: Colors.white,
+                            size: 26,
                           ),
                           const SizedBox(height: 6),
                           Text(
                             _stegoRevealed
                                 ? 'Hidden message revealed'
-                                : 'Tap image to decode hidden note',
+                                : 'Tap to decode hidden payload',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 12,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -276,10 +372,7 @@ class _MessageBubbleState extends State<MessageBubble> {
                           : 'sunset.png · encrypted payload inside',
                       style: TextStyle(
                         fontSize: 13.5,
-                        fontStyle: _stegoRevealed
-                            ? FontStyle.normal
-                            : FontStyle.italic,
-                        color: c.textPrimary,
+                        color: isOut ? Colors.white : c.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -287,27 +380,36 @@ class _MessageBubbleState extends State<MessageBubble> {
                   ],
                 ),
               )
-            else
-              Wrap(
-                alignment: WrapAlignment.end,
-                crossAxisAlignment: WrapCrossAlignment.end,
-                spacing: 10,
-                runSpacing: 2,
+            else ...[
+              Text(
+                msg.text,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.38,
+                  color: isOut ? Colors.white : c.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    msg.text,
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      height: 1.32,
-                      color: c.textPrimary,
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 1),
-                    child: metaWidget,
-                  ),
+                  if (msg.reactions.isNotEmpty) ...[
+                    for (final entry in msg.reactions.entries)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: _ReactionPill(
+                          emoji: entry.key,
+                          count: entry.value,
+                          isWarm: entry.key == '❤️' || entry.key == '🔥',
+                          onTap: () => widget.onReact(entry.key),
+                        ),
+                      ),
+                    const SizedBox(width: 14),
+                  ],
+                  metaWidget,
                 ],
               ),
+            ],
           ],
         ),
       );
@@ -319,6 +421,11 @@ class _MessageBubbleState extends State<MessageBubble> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          _MiniActionIcon(
+            icon: Icons.bolt_rounded,
+            tooltip: 'React ⚡',
+            onTap: () => widget.onReact('⚡'),
+          ),
           _MiniActionIcon(
             icon: Icons.reply_rounded,
             tooltip: 'Reply',
@@ -346,7 +453,7 @@ class _MessageBubbleState extends State<MessageBubble> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(16, topPad, 16, bottomPad),
+        padding: EdgeInsets.fromLTRB(22, topPad, 22, bottomPad),
         child: Row(
           mainAxisAlignment:
               isOut ? MainAxisAlignment.end : MainAxisAlignment.start,
@@ -355,7 +462,7 @@ class _MessageBubbleState extends State<MessageBubble> {
             if (isOut) ...[actions, const SizedBox(width: 6)],
             Flexible(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
+                constraints: const BoxConstraints(maxWidth: 460),
                 child: GestureDetector(
                   onLongPress: widget.onReply,
                   child: bubbleBody,
@@ -364,6 +471,45 @@ class _MessageBubbleState extends State<MessageBubble> {
             ),
             if (!isOut) ...[const SizedBox(width: 6), actions],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReactionPill extends StatelessWidget {
+  const _ReactionPill({
+    required this.emoji,
+    required this.count,
+    required this.isWarm,
+    required this.onTap,
+  });
+
+  final String emoji;
+  final int count;
+  final bool isWarm;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = isWarm ? const Color(0xFFF3B389) : const Color(0xFFD5EEDA);
+    final fg = isWarm ? const Color(0xFF7B341E) : const Color(0xFF1F5D3A);
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          '$emoji $count',
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: fg,
+          ),
         ),
       ),
     );

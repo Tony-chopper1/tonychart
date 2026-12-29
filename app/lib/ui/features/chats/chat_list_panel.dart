@@ -48,7 +48,8 @@ class _ChatListPanelState extends State<ChatListPanel> {
     return switch (message.kind) {
       MessageKind.sticker => '${message.stickerEmoji ?? '🔐'} Sticker',
       MessageKind.gif => 'GIF · ${message.gifTag ?? 'animation'}',
-      MessageKind.stegoImage => 'Photo (hidden note)',
+      MessageKind.stegoImage => 'Photo · hidden note',
+      MessageKind.file => message.text,
       MessageKind.text => message.text,
     };
   }
@@ -69,135 +70,223 @@ class _ChatListPanelState extends State<ChatListPanel> {
     final c = TonyColors.of(context);
     final threads = vm.visibleThreads;
     final vaultState = vm.vaultState;
+    final unreadThreads = threads.where((t) => t.unreadCount > 0).length;
 
-    return ColoredBox(
-      color: c.sidebar,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 10),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top bar: hamburger menu + rounded search pill (classic Telegram Desktop)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 10, 12, 8),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: 'Menu',
-                  onPressed: widget.onOpenMenu,
-                  icon: Icon(Icons.menu_rounded, color: c.textSubtle, size: 22),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Container(
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: c.inputFill,
-                      borderRadius: BorderRadius.circular(19),
+          // Brand header: orange-rust send badge + Tonychart + New Chat pill
+          Row(
+            children: [
+              GestureDetector(
+                onTap: widget.onOpenMenu,
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      colors: [Color(0xFFE97F43), Color(0xFF9C4B2C)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     ),
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: _onSearchChanged,
-                      style: TextStyle(fontSize: 14, color: c.textPrimary),
-                      decoration: InputDecoration(
-                        hintText: vaultState == VaultState.realUnlocked
-                            ? 'Search vault…'
-                            : 'Search',
-                        hintStyle: TextStyle(color: c.textSubtle, fontSize: 14),
-                        prefixIcon: Icon(
-                          Icons.search_rounded,
-                          size: 19,
-                          color: c.textSubtle,
-                        ),
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding:
-                            const EdgeInsets.symmetric(vertical: 9),
+                  ),
+                  child: const Icon(
+                    Icons.send_rounded,
+                    color: Colors.white,
+                    size: 16,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      vaultState == VaultState.realUnlocked
+                          ? 'Hidden Vault'
+                          : 'Tonychart',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: c.textPrimary,
                       ),
                     ),
-                  ),
-                ),
-                if (vaultState != VaultState.locked) ...[
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: 'Lock vault',
-                    onPressed: vm.lockVault,
-                    icon: const Icon(
-                      Icons.lock_outline_rounded,
-                      size: 20,
-                      color: AppPalette.violet,
+                    Text(
+                      vaultState == VaultState.realUnlocked
+                          ? 'Private partition'
+                          : '$unreadThreads unread threads',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: c.textSubtle,
+                      ),
                     ),
+                  ],
+                ),
+              ),
+              if (vaultState != VaultState.locked)
+                IconButton(
+                  tooltip: 'Lock vault',
+                  onPressed: vm.lockVault,
+                  icon: const Icon(
+                    Icons.lock_outline_rounded,
+                    size: 19,
+                    color: AppPalette.violet,
                   ),
-                ],
-              ],
+                )
+              else
+                _NewChatButton(onTap: () => vm.setSection(AppSection.bots)),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Rounded frosted search bar
+          Container(
+            height: 39,
+            decoration: BoxDecoration(
+              color: c.inputFill,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: c.cardBorder),
+            ),
+            child: TextField(
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              style: TextStyle(fontSize: 13.5, color: c.textPrimary),
+              decoration: InputDecoration(
+                hintText: 'Search chats, @handles…',
+                hintStyle: TextStyle(color: c.textSubtle, fontSize: 13),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  size: 18,
+                  color: c.textSubtle,
+                ),
+                suffixIcon: Icon(
+                  Icons.tune_rounded,
+                  size: 17,
+                  color: c.textSubtle,
+                ),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              ),
             ),
           ),
 
-          // Underlined Telegram-style folder tabs
-          if (vaultState == VaultState.locked)
-            Container(
-              height: 36,
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: c.hairline)),
+          // Horizontal stories / quick-access avatars strip
+          if (vaultState == VaultState.locked && threads.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 68,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: threads.length.clamp(0, 6),
+                separatorBuilder: (_, _) => const SizedBox(width: 11),
+                itemBuilder: (context, index) {
+                  final t = threads[index];
+                  final shortName = t.title.split(' ').first;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => widget.onChatSelected(t),
+                    child: SizedBox(
+                      width: 48,
+                      child: Column(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors: [t.avatarColor, AppPalette.mint],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                            ),
+                            child: UserAvatar(
+                              name: t.title,
+                              color: t.avatarColor,
+                              radius: 20,
+                              isBot: t.isBot,
+                              isGroup: t.isGroup,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            shortName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
+            ),
+            const SizedBox(height: 6),
+            // Pill filter tabs
+            SizedBox(
+              height: 32,
               child: ListView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
                 children: [
                   for (final entry in const [
                     (ChatFolder.all, 'All'),
-                    (ChatFolder.personal, 'Personal'),
+                    (ChatFolder.unread, 'Unread'),
                     (ChatFolder.groups, 'Groups'),
                     (ChatFolder.bots, 'Bots'),
                   ])
-                    _FolderTab(
-                      label: entry.$2,
-                      selected: vm.activeFolder == entry.$1,
-                      onTap: () => vm.setFolder(entry.$1),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: _FilterPill(
+                        label: entry.$2,
+                        selected: vm.activeFolder == entry.$1,
+                        onTap: () => vm.setFolder(entry.$1),
+                      ),
                     ),
                 ],
               ),
-            )
-          else
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-              decoration: BoxDecoration(
-                color: vaultState == VaultState.realUnlocked
-                    ? AppPalette.violet.withValues(alpha: 0.14)
-                    : c.hover,
-                border: Border(bottom: BorderSide(color: c.hairline)),
-              ),
-              child: Text(
-                vaultState == VaultState.realUnlocked
-                    ? 'Hidden Vault Unlocked'
-                    : 'Messages',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: vaultState == VaultState.realUnlocked
-                      ? AppPalette.violet
-                      : c.textSubtle,
-                ),
-              ),
             ),
+          ],
+          const SizedBox(height: 10),
 
-          // Thread list
+          // Individual floating rounded chat cards
           Expanded(
             child: threads.isEmpty
                 ? Center(
                     child: Text(
                       'No chats found',
-                      style: TextStyle(color: c.textSubtle, fontSize: 13.5),
+                      style: TextStyle(color: c.textSubtle, fontSize: 13),
                     ),
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                : ListView.separated(
+                    padding: const EdgeInsets.only(bottom: 8),
                     itemCount: threads.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final thread = threads[index];
                       final lastMsg = vm.lastMessageFor(thread.id);
                       final selected = thread.id == vm.selectedChatId &&
                           MediaQuery.sizeOf(context).width >= 680;
+                      const badgeColors = [
+                        AppPalette.mint,
+                        AppPalette.amber,
+                        AppPalette.sky,
+                        AppPalette.violet,
+                      ];
 
-                      return _ChatRowTile(
+                      return _FloatingChatCard(
                         thread: thread,
                         lastMessage: lastMsg,
                         preview: _previewFor(lastMsg),
@@ -205,6 +294,7 @@ class _ChatListPanelState extends State<ChatListPanel> {
                             ? _formatTime(lastMsg.timestamp)
                             : '',
                         selected: selected,
+                        badgeColor: badgeColors[index % badgeColors.length],
                         onTap: () => widget.onChatSelected(thread),
                       );
                     },
@@ -216,8 +306,59 @@ class _ChatListPanelState extends State<ChatListPanel> {
   }
 }
 
-class _FolderTab extends StatelessWidget {
-  const _FolderTab({
+class _NewChatButton extends StatelessWidget {
+  const _NewChatButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [c.selectedStart, c.selectedEnd],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: c.selectedEnd.withValues(alpha: 0.28),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.edit_square, color: Colors.white, size: 14),
+              SizedBox(width: 5),
+              Text(
+                'New Chat',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterPill extends StatelessWidget {
+  const _FilterPill({
     required this.label,
     required this.selected,
     required this.onTap,
@@ -231,45 +372,40 @@ class _FolderTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
     return InkWell(
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(14),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected ? c.accent : c.textSubtle,
-              ),
-            ),
-            const SizedBox(height: 6),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              height: 2.5,
-              width: selected ? 26 : 0,
-              decoration: BoxDecoration(
-                color: c.accent,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ],
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 13),
+        decoration: BoxDecoration(
+          gradient: selected
+              ? LinearGradient(colors: [c.selectedStart, c.selectedEnd])
+              : null,
+          color: selected ? null : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? Colors.white : c.textSubtle,
+          ),
         ),
       ),
     );
   }
 }
 
-class _ChatRowTile extends StatefulWidget {
-  const _ChatRowTile({
+class _FloatingChatCard extends StatefulWidget {
+  const _FloatingChatCard({
     required this.thread,
     required this.lastMessage,
     required this.preview,
     required this.timeLabel,
     required this.selected,
+    required this.badgeColor,
     required this.onTap,
   });
 
@@ -278,13 +414,14 @@ class _ChatRowTile extends StatefulWidget {
   final String preview;
   final String timeLabel;
   final bool selected;
+  final Color badgeColor;
   final VoidCallback onTap;
 
   @override
-  State<_ChatRowTile> createState() => _ChatRowTileState();
+  State<_FloatingChatCard> createState() => _FloatingChatCardState();
 }
 
-class _ChatRowTileState extends State<_ChatRowTile> {
+class _FloatingChatCardState extends State<_FloatingChatCard> {
   bool _hovered = false;
 
   @override
@@ -292,38 +429,62 @@ class _ChatRowTileState extends State<_ChatRowTile> {
     final c = TonyColors.of(context);
     final selected = widget.selected;
     final thread = widget.thread;
-
-    final titleColor = selected ? c.onSelectedChat : c.textPrimary;
+    final titleColor = selected ? c.onSelected : c.textPrimary;
     final subColor =
-        selected ? c.onSelectedChat.withValues(alpha: 0.85) : c.textSubtle;
+        selected ? c.onSelected.withValues(alpha: 0.85) : c.textSubtle;
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        child: Material(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        decoration: BoxDecoration(
+          gradient: selected
+              ? LinearGradient(
+                  colors: [c.selectedStart, c.selectedEnd],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                )
+              : null,
           color: selected
-              ? c.selectedChat
+              ? null
               : _hovered
                   ? c.hover
-                  : Colors.transparent,
-          borderRadius: BorderRadius.circular(11),
+                  : c.cardBg,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: selected
+                ? Colors.white.withValues(alpha: 0.25)
+                : c.cardBorder,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: selected
+                  ? c.selectedEnd.withValues(alpha: 0.26)
+                  : c.panelShadow.withValues(alpha: 0.06),
+              blurRadius: selected ? 14 : 6,
+              offset: Offset(0, selected ? 5 : 2),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(18),
             onTap: widget.onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
               child: Row(
                 children: [
                   UserAvatar(
                     name: thread.title,
                     color: thread.avatarColor,
-                    radius: 25,
+                    radius: 22,
                     isOnline: thread.isOnline,
                     isBot: thread.isBot,
                     isGroup: thread.isGroup,
-                    onlineBorderColor: selected ? c.selectedChat : c.sidebar,
+                    onlineBorderColor:
+                        selected ? c.selectedStart : Colors.white,
                   ),
                   const SizedBox(width: 11),
                   Expanded(
@@ -333,46 +494,32 @@ class _ChatRowTileState extends State<_ChatRowTile> {
                         Row(
                           children: [
                             Expanded(
-                              child: Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      thread.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 14.5,
-                                        color: titleColor,
-                                      ),
-                                    ),
-                                  ),
-                                  if (thread.disappearingTimer != null) ...[
-                                    const SizedBox(width: 4),
-                                    Icon(
-                                      Icons.timer_outlined,
-                                      size: 13,
-                                      color: selected
-                                          ? c.onSelectedChat
-                                              .withValues(alpha: 0.8)
-                                          : c.textSubtle,
-                                    ),
-                                  ],
-                                ],
+                              child: Text(
+                                thread.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13.8,
+                                  color: titleColor,
+                                ),
                               ),
                             ),
-                            const SizedBox(width: 6),
                             if (widget.lastMessage?.isOutgoing ?? false) ...[
                               Icon(
                                 Icons.done_all_rounded,
-                                size: 15,
-                                color: selected ? c.onSelectedChat : c.accent,
+                                size: 13.5,
+                                color: subColor,
                               ),
                               const SizedBox(width: 3),
                             ],
                             Text(
                               widget.timeLabel,
-                              style: TextStyle(fontSize: 11.5, color: subColor),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: subColor,
+                              ),
                             ),
                           ],
                         ),
@@ -384,37 +531,43 @@ class _ChatRowTileState extends State<_ChatRowTile> {
                                 widget.preview,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 13.5, color: subColor),
+                                style:
+                                    TextStyle(fontSize: 12.2, color: subColor),
                               ),
                             ),
                             if (thread.unreadCount > 0) ...[
                               const SizedBox(width: 8),
                               Container(
-                                constraints: const BoxConstraints(minWidth: 21),
-                                height: 21,
+                                constraints: const BoxConstraints(minWidth: 22),
+                                height: 20,
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 6),
                                 decoration: BoxDecoration(
-                                  color: selected ? Colors.white : c.accent,
-                                  borderRadius: BorderRadius.circular(11),
+                                  color: selected
+                                      ? Colors.white
+                                      : widget.badgeColor.withValues(
+                                          alpha: 0.22,
+                                        ),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
                                 alignment: Alignment.center,
                                 child: Text(
                                   '${thread.unreadCount}',
                                   style: TextStyle(
-                                    color:
-                                        selected ? c.selectedChat : Colors.white,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
+                                    color: selected
+                                        ? c.selectedEnd
+                                        : widget.badgeColor,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
                               ),
                             ] else if (thread.isPinned) ...[
                               const SizedBox(width: 8),
                               Icon(
-                                Icons.push_pin_rounded,
-                                size: 15,
-                                color: subColor.withValues(alpha: 0.75),
+                                Icons.push_pin_outlined,
+                                size: 14,
+                                color: subColor,
                               ),
                             ],
                           ],
