@@ -130,11 +130,11 @@ class _TonyChartAppShellState extends State<TonyChartAppShell> {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            // 1. Detached slim vertical frosted icon rail
-            _GlassRail(viewModel: vm),
+            // 1. Floating translucent Liquid Glass vertical capsule sidebar
+            _GlassCapsuleRail(viewModel: vm),
             const SizedBox(width: 12),
 
-            // 2. Detached floating rounded Chat List card
+            // 2. Floating rounded Chat List card
             SizedBox(
               width: listWidth,
               child: GlassPanel(
@@ -151,7 +151,7 @@ class _TonyChartAppShellState extends State<TonyChartAppShell> {
             ),
             const SizedBox(width: 12),
 
-            // 3. Detached floating rounded Active Chat / Screen card
+            // 3. Floating rounded Active Chat / Screen card
             Expanded(
               child: GlassPanel(
                 child: switch (vm.activeSection) {
@@ -202,93 +202,81 @@ class _TonyChartAppShellState extends State<TonyChartAppShell> {
   }
 
   Widget _buildCompactBody(BuildContext context, AppViewModel vm) {
+    final hideBar = _mobileChatOpen && vm.activeSection == AppSection.chats;
+
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
-        child: GlassPanel(
-          radius: 22,
-          child: switch ((vm.activeSection, _mobileChatOpen)) {
-            (AppSection.bots, _) => BotsScreen(
-                viewModel: vm,
-                onBack: () => vm.setSection(AppSection.chats),
-              ),
-            (AppSection.qrLink, _) => QrLinkScreen(
-                viewModel: vm,
-                onBack: () => vm.setSection(AppSection.chats),
-              ),
-            (AppSection.vault, _) => VaultScreen(
-                viewModel: vm,
-                onBack: () => vm.setSection(AppSection.chats),
-              ),
-            (AppSection.settings, _) => SettingsScreen(
-                viewModel: vm,
-                onBack: () => vm.setSection(AppSection.chats),
-              ),
-            (AppSection.chats, true) when vm.selectedThread != null =>
-              ConversationView(
-                thread: vm.selectedThread!,
-                viewModel: vm,
-                onBack: () => setState(() => _mobileChatOpen = false),
-                onOpenShare: () => _openShare(context, vm.selectedThread!),
-              ),
-            _ => ChatListPanel(
-                viewModel: vm,
-                onOpenMenu: () => vm.setSection(AppSection.settings),
-                onOpenVaultTrigger: () => vm.setSection(AppSection.vault),
-                onChatSelected: (thread) {
-                  vm.selectChat(thread.id);
-                  setState(() => _mobileChatOpen = true);
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+              child: GlassPanel(
+                radius: 24,
+                child: switch ((vm.activeSection, _mobileChatOpen)) {
+                  (AppSection.bots, _) => BotsScreen(
+                      viewModel: vm,
+                      onBack: () => vm.setSection(AppSection.chats),
+                    ),
+                  (AppSection.qrLink, _) => QrLinkScreen(
+                      viewModel: vm,
+                      onBack: () => vm.setSection(AppSection.chats),
+                    ),
+                  (AppSection.vault, _) => VaultScreen(
+                      viewModel: vm,
+                      onBack: () => vm.setSection(AppSection.chats),
+                    ),
+                  (AppSection.settings, _) => SettingsScreen(
+                      viewModel: vm,
+                      onBack: () => vm.setSection(AppSection.chats),
+                    ),
+                  (AppSection.chats, true) when vm.selectedThread != null =>
+                    ConversationView(
+                      thread: vm.selectedThread!,
+                      viewModel: vm,
+                      onBack: () => setState(() => _mobileChatOpen = false),
+                      onOpenShare: () =>
+                          _openShare(context, vm.selectedThread!),
+                    ),
+                  _ => ChatListPanel(
+                      viewModel: vm,
+                      bottomPadding: 94,
+                      onOpenMenu: () => vm.setSection(AppSection.settings),
+                      onOpenVaultTrigger: () => vm.setSection(AppSection.vault),
+                      onChatSelected: (thread) {
+                        vm.selectChat(thread.id);
+                        setState(() => _mobileChatOpen = true);
+                      },
+                    ),
                 },
               ),
-          },
-        ),
-      ),
-      bottomNavigationBar: _mobileChatOpen && vm.activeSection == AppSection.chats
-          ? null
-          : Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-              child: GlassPanel(
-                radius: 22,
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _MobileDockButton(
-                      icon: Icons.chat_bubble_rounded,
-                      label: 'All',
-                      selected: vm.activeSection == AppSection.chats,
-                      badge: vm.totalUnreadCount,
-                      onTap: () => vm.setSection(AppSection.chats),
-                    ),
-                    _MobileDockButton(
-                      icon: Icons.smart_toy_outlined,
-                      label: 'Bots',
-                      selected: vm.activeSection == AppSection.bots,
-                      onTap: () => vm.setSection(AppSection.bots),
-                    ),
-                    _MobileDockButton(
-                      icon: Icons.qr_code_2_rounded,
-                      label: 'QR',
-                      selected: vm.activeSection == AppSection.qrLink,
-                      onTap: () => vm.setSection(AppSection.qrLink),
-                    ),
-                    _MobileDockButton(
-                      icon: Icons.settings_outlined,
-                      label: 'Settings',
-                      selected: vm.activeSection == AppSection.settings,
-                      onTap: () => vm.setSection(AppSection.settings),
-                    ),
-                  ],
-                ),
+            ),
+          ),
+
+          // Floating iOS 26 / Telegram-style Liquid Glass bottom capsule
+          // Chats scroll underneath it so blur refraction shines right through!
+          if (!hideBar)
+            Positioned(
+              left: 20,
+              right: 20,
+              bottom: 18,
+              child: _MobileLiquidCapsuleBar(
+                viewModel: vm,
+                onSelect: (section) {
+                  setState(() => _mobileChatOpen = false);
+                  vm.setSection(section);
+                },
               ),
             ),
+        ],
+      ),
     );
   }
 }
 
-class _GlassRail extends StatelessWidget {
-  const _GlassRail({required this.viewModel});
+/// Desktop vertical floating Liquid Glass capsule sidebar (matching mobile style).
+class _GlassCapsuleRail extends StatelessWidget {
+  const _GlassCapsuleRail({required this.viewModel});
 
   final AppViewModel viewModel;
 
@@ -296,31 +284,23 @@ class _GlassRail extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
     final vm = viewModel;
+    final activeBlue = c.isDark ? const Color(0xFF5EB5F7) : const Color(0xFF2B88E5);
 
     return SizedBox(
-      width: 72,
-      child: GlassPanel(
-        radius: 26,
-        padding: const EdgeInsets.symmetric(vertical: 14),
+      width: 78,
+      child: _FrostedCapsuleSurface(
+        radius: 39,
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
         child: Column(
           children: [
-            // User avatar (borderless)
-            Tooltip(
-              message: vm.currentUsername,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(24),
-                onTap: () => vm.setSection(AppSection.settings),
-                child: UserAvatar(
-                  name: vm.currentUsername,
-                  color: AppPalette.slate,
-                  radius: 21,
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            _RailItem(
-              icon: Icons.chat_bubble_rounded,
-              label: 'All',
+            _CapsuleNavItem(
+              icon: vm.activeSection == AppSection.chats &&
+                      vm.activeFolder == ChatFolder.all
+                  ? Icons.chat_bubble_rounded
+                  : Icons.chat_bubble_outline_rounded,
+              label: 'Chats',
+              badgeCount: vm.totalUnreadCount,
+              activeColor: activeBlue,
               selected: vm.activeSection == AppSection.chats &&
                   vm.activeFolder == ChatFolder.all,
               onTap: () {
@@ -328,11 +308,11 @@ class _GlassRail extends StatelessWidget {
                 vm.setFolder(ChatFolder.all);
               },
             ),
-            const SizedBox(height: 10),
-            _RailItem(
+            const SizedBox(height: 8),
+            _CapsuleNavItem(
               icon: Icons.mark_chat_unread_outlined,
               label: 'Unread',
-              badgeCount: vm.totalUnreadCount,
+              activeColor: activeBlue,
               selected: vm.activeSection == AppSection.chats &&
                   vm.activeFolder == ChatFolder.unread,
               onTap: () {
@@ -340,17 +320,19 @@ class _GlassRail extends StatelessWidget {
                 vm.setFolder(ChatFolder.unread);
               },
             ),
-            const SizedBox(height: 10),
-            _RailItem(
+            const SizedBox(height: 8),
+            _CapsuleNavItem(
               icon: Icons.smart_toy_outlined,
               label: 'Bots',
+              activeColor: activeBlue,
               selected: vm.activeSection == AppSection.bots,
               onTap: () => vm.setSection(AppSection.bots),
             ),
-            const SizedBox(height: 10),
-            _RailItem(
+            const SizedBox(height: 8),
+            _CapsuleNavItem(
               icon: Icons.group_outlined,
               label: 'Groups',
+              activeColor: activeBlue,
               selected: vm.activeSection == AppSection.chats &&
                   vm.activeFolder == ChatFolder.groups,
               onTap: () {
@@ -358,16 +340,17 @@ class _GlassRail extends StatelessWidget {
                 vm.setFolder(ChatFolder.groups);
               },
             ),
-            const SizedBox(height: 10),
-            _RailItem(
+            const SizedBox(height: 8),
+            _CapsuleNavItem(
               icon: Icons.qr_code_2_rounded,
               label: 'QR',
+              activeColor: activeBlue,
               selected: vm.activeSection == AppSection.qrLink,
               onTap: () => vm.setSection(AppSection.qrLink),
             ),
             const Spacer(),
             IconButton(
-              tooltip: vm.isDarkMode ? 'Light glass' : 'Dark glass',
+              tooltip: vm.isDarkMode ? 'Light mode' : 'Dark mode',
               onPressed: vm.toggleTheme,
               icon: Icon(
                 vm.isDarkMode
@@ -377,15 +360,259 @@ class _GlassRail extends StatelessWidget {
                 color: c.textSubtle,
               ),
             ),
-            IconButton(
-              tooltip: 'Settings',
-              onPressed: () => vm.setSection(AppSection.settings),
-              icon: Icon(
-                Icons.settings_outlined,
-                size: 20,
-                color: vm.activeSection == AppSection.settings
-                    ? c.accent
-                    : c.textSubtle,
+            const SizedBox(height: 4),
+            _CapsuleAvatarItem(
+              username: vm.currentUsername,
+              label: 'Profile',
+              activeColor: activeBlue,
+              selected: vm.activeSection == AppSection.settings,
+              onTap: () => vm.setSection(AppSection.settings),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Mobile floating horizontal Liquid Glass bottom capsule bar with sliding lens.
+class _MobileLiquidCapsuleBar extends StatelessWidget {
+  const _MobileLiquidCapsuleBar({
+    required this.viewModel,
+    required this.onSelect,
+  });
+
+  final AppViewModel viewModel;
+  final ValueChanged<AppSection> onSelect;
+
+  int get _selectedIndex => switch (viewModel.activeSection) {
+        AppSection.chats => 0,
+        AppSection.bots => 1,
+        AppSection.qrLink => 2,
+        AppSection.settings || AppSection.vault => 3,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
+    final activeBlue = c.isDark ? const Color(0xFF5EB5F7) : const Color(0xFF2B88E5);
+    final idx = _selectedIndex;
+    final alignX = -1.0 + (idx * 2.0 / 3.0);
+
+    return _FrostedCapsuleSurface(
+      radius: 36,
+      height: 68,
+      padding: const EdgeInsets.all(5),
+      child: Stack(
+        children: [
+          // Smooth sliding translucent glass lens pill behind active item
+          AnimatedAlign(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment(alignX, 0),
+            child: FractionallySizedBox(
+              widthFactor: 0.25,
+              heightFactor: 1.0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(30),
+                  color: c.isDark
+                      ? Colors.white.withValues(alpha: 0.14)
+                      : const Color(0xFF9EB5CC).withValues(alpha: 0.22),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: _MobileCapsuleItem(
+                  icon: idx == 0
+                      ? Icons.chat_bubble_rounded
+                      : Icons.chat_bubble_outline_rounded,
+                  label: 'Chats',
+                  badgeCount: viewModel.totalUnreadCount,
+                  selected: idx == 0,
+                  activeColor: activeBlue,
+                  onTap: () => onSelect(AppSection.chats),
+                ),
+              ),
+              Expanded(
+                child: _MobileCapsuleItem(
+                  icon: Icons.smart_toy_outlined,
+                  label: 'Bots',
+                  selected: idx == 1,
+                  activeColor: activeBlue,
+                  onTap: () => onSelect(AppSection.bots),
+                ),
+              ),
+              Expanded(
+                child: _MobileCapsuleItem(
+                  icon: Icons.qr_code_2_rounded,
+                  label: 'QR',
+                  selected: idx == 2,
+                  activeColor: activeBlue,
+                  onTap: () => onSelect(AppSection.qrLink),
+                ),
+              ),
+              Expanded(
+                child: _CapsuleAvatarItem(
+                  username: viewModel.currentUsername,
+                  label: 'Profile',
+                  activeColor: activeBlue,
+                  selected: idx == 3,
+                  compact: true,
+                  onTap: () => onSelect(AppSection.settings),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shared frosted translucent liquid-glass stadium capsule container.
+class _FrostedCapsuleSurface extends StatelessWidget {
+  const _FrostedCapsuleSurface({
+    required this.child,
+    required this.radius,
+    this.height,
+    this.padding,
+  });
+
+  final Widget child;
+  final double radius;
+  final double? height;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
+    final br = BorderRadius.circular(radius);
+
+    return Container(
+      height: height,
+      decoration: BoxDecoration(
+        borderRadius: br,
+        boxShadow: [
+          BoxShadow(
+            color: c.isDark
+                ? Colors.black.withValues(alpha: 0.42)
+                : const Color(0xFF1F3654).withValues(alpha: 0.14),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: br,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+          child: Container(
+            padding: padding,
+            decoration: BoxDecoration(
+              borderRadius: br,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: c.isDark
+                    ? [
+                        const Color(0xFF1C283C).withValues(alpha: 0.62),
+                        const Color(0xFF111927).withValues(alpha: 0.48),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: 0.72),
+                        Colors.white.withValues(alpha: 0.48),
+                      ],
+              ),
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CapsuleNavItem extends StatelessWidget {
+  const _CapsuleNavItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.activeColor,
+    required this.onTap,
+    this.badgeCount = 0,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final Color activeColor;
+  final VoidCallback onTap;
+  final int badgeCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
+    final fg = selected ? activeColor : c.textPrimary.withValues(alpha: 0.78);
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(24),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          color: selected
+              ? (c.isDark
+                  ? Colors.white.withValues(alpha: 0.14)
+                  : const Color(0xFF9EB5CC).withValues(alpha: 0.22))
+              : Colors.transparent,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(icon, size: 22, color: fg),
+                if (badgeCount > 0)
+                  Positioned(
+                    right: -8,
+                    top: -5,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 17),
+                      height: 17,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: BoxDecoration(
+                        color: activeColor,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '$badgeCount',
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: fg,
               ),
             ),
           ],
@@ -395,11 +622,12 @@ class _GlassRail extends StatelessWidget {
   }
 }
 
-class _RailItem extends StatelessWidget {
-  const _RailItem({
+class _MobileCapsuleItem extends StatelessWidget {
+  const _MobileCapsuleItem({
     required this.icon,
     required this.label,
     required this.selected,
+    required this.activeColor,
     required this.onTap,
     this.badgeCount = 0,
   });
@@ -407,99 +635,57 @@ class _RailItem extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool selected;
+  final Color activeColor;
   final VoidCallback onTap;
   final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
+    final fg = selected ? activeColor : c.textPrimary.withValues(alpha: 0.82);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Stack(
             clipBehavior: Clip.none,
             children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  gradient: selected
-                      ? LinearGradient(
-                          colors: [
-                            c.selectedStart.withValues(alpha: 0.72),
-                            c.selectedEnd.withValues(alpha: 0.88),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        )
-                      : null,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: selected
-                      ? [
-                          BoxShadow(
-                            color: c.selectedEnd.withValues(alpha: 0.26),
-                            blurRadius: 12,
-                            offset: const Offset(0, 5),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    gradient: selected
-                        ? RadialGradient(
-                            center: const Alignment(-0.55, -0.8),
-                            radius: 1.2,
-                            colors: [
-                              Colors.white.withValues(alpha: 0.22),
-                              Colors.white.withValues(alpha: 0.0),
-                            ],
-                          )
-                        : null,
-                  ),
-                  child: Center(
-                    child: Icon(
-                      icon,
-                      size: 20,
-                      color: selected ? Colors.white : c.textSubtle,
-                    ),
-                  ),
-                ),
-              ),
+              Icon(icon, size: 23, color: fg),
               if (badgeCount > 0)
                 Positioned(
-                  right: -2,
-                  top: -2,
+                  right: -9,
+                  top: -4,
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    constraints: const BoxConstraints(minWidth: 18),
+                    height: 18,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     decoration: BoxDecoration(
-                      color: AppPalette.sageBg,
-                      borderRadius: BorderRadius.circular(10),
+                      color: activeColor,
+                      borderRadius: BorderRadius.circular(9),
                     ),
+                    alignment: Alignment.center,
                     child: Text(
                       '$badgeCount',
                       style: const TextStyle(
-                        fontSize: 9.5,
+                        fontSize: 10,
                         fontWeight: FontWeight.w800,
-                        color: AppPalette.sageText,
+                        color: Colors.white,
                       ),
                     ),
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: 3),
+          const SizedBox(height: 2),
           Text(
             label,
             style: TextStyle(
-              fontSize: 10.5,
+              fontSize: 11,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? c.textPrimary : c.textSubtle,
+              color: fg,
             ),
           ),
         ],
@@ -508,58 +694,59 @@ class _RailItem extends StatelessWidget {
   }
 }
 
-class _MobileDockButton extends StatelessWidget {
-  const _MobileDockButton({
-    required this.icon,
+class _CapsuleAvatarItem extends StatelessWidget {
+  const _CapsuleAvatarItem({
+    required this.username,
     required this.label,
+    required this.activeColor,
     required this.selected,
     required this.onTap,
-    this.badge = 0,
+    this.compact = false,
   });
 
-  final IconData icon;
+  final String username;
   final String label;
+  final Color activeColor;
   final bool selected;
   final VoidCallback onTap;
-  final int badge;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
+    final fg = selected ? activeColor : c.textPrimary.withValues(alpha: 0.82);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          gradient: selected
-              ? LinearGradient(colors: [c.selectedStart, c.selectedEnd])
-              : null,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
+      child: Container(
+        padding: EdgeInsets.symmetric(vertical: compact ? 0 : 6),
+        decoration: !compact && selected
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                color: c.isDark
+                    ? Colors.white.withValues(alpha: 0.14)
+                    : const Color(0xFF9EB5CC).withValues(alpha: 0.22),
+              )
+            : null,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Badge(
-              isLabelVisible: badge > 0 && !selected,
-              label: Text('$badge'),
-              child: Icon(
-                icon,
-                size: 19,
-                color: selected ? Colors.white : c.textSubtle,
+            UserAvatar(
+              name: username,
+              color: selected ? activeColor : AppPalette.slate,
+              radius: compact ? 13 : 16,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: compact ? 11 : 10.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: fg,
               ),
             ),
-            if (selected) ...[
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
           ],
         ),
       ),

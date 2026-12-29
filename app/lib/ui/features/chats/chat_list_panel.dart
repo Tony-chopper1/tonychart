@@ -13,12 +13,14 @@ class ChatListPanel extends StatefulWidget {
     required this.onChatSelected,
     required this.onOpenMenu,
     required this.onOpenVaultTrigger,
+    this.bottomPadding = 8,
   });
 
   final AppViewModel viewModel;
   final ValueChanged<ChatThread> onChatSelected;
   final VoidCallback onOpenMenu;
   final VoidCallback onOpenVaultTrigger;
+  final double bottomPadding;
 
   @override
   State<ChatListPanel> createState() => _ChatListPanelState();
@@ -261,7 +263,7 @@ class _ChatListPanelState extends State<ChatListPanel> {
                     ),
                   )
                 : ListView.separated(
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: EdgeInsets.only(bottom: widget.bottomPadding),
                     itemCount: threads.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
