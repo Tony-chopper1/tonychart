@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:tonychart/ui/core/app_theme.dart';
+import 'package:tonychart/ui/core/chat_mascot_watermark.dart';
 
 /// Atmospheric backdrop:
 /// - Dark mode: UNTOUCHED pure OLED black with smoky-silver mist orbs.
@@ -340,7 +341,12 @@ class ChatMeshCanvas extends StatelessWidget {
                 ],
         ),
       ),
-      child: child,
+      child: Stack(
+        children: [
+          const Positioned.fill(child: ChatMascotWatermark()),
+          child,
+        ],
+      ),
     );
   }
 }
