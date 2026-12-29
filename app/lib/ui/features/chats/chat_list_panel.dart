@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:tonychart/domain/models/models.dart';
@@ -314,7 +317,7 @@ class _NewChatButton extends StatelessWidget {
   }
 }
 
-class _SegmentedFilterPillBar extends StatelessWidget {
+class _SegmentedFilterPillBar extends StatefulWidget {
   const _SegmentedFilterPillBar({
     required this.activeFolder,
     required this.onSelect,
@@ -330,85 +333,209 @@ class _SegmentedFilterPillBar extends StatelessWidget {
     (ChatFolder.bots, 'Bots'),
   ];
 
+  @override
+  State<_SegmentedFilterPillBar> createState() =>
+      _SegmentedFilterPillBarState();
+}
+
+class _SegmentedFilterPillBarState extends State<_SegmentedFilterPillBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late double _fromIndex;
+  late double _toIndex;
+
   int get _activeIndex {
-    final idx = _tabs.indexWhere((t) => t.$1 == activeFolder);
+    final idx = _SegmentedFilterPillBar._tabs
+        .indexWhere((t) => t.$1 == widget.activeFolder);
     return idx == -1 ? 0 : idx;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _fromIndex = _activeIndex.toDouble();
+    _toIndex = _fromIndex;
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 340),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _SegmentedFilterPillBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = _activeIndex.toDouble();
+    if (next != _toIndex) {
+      // Start smoothly from the current animated position if interrupted
+      final t = Curves.easeInOutCubic.transform(_controller.value);
+      _fromIndex = _controller.isAnimating
+          ? lerpDouble(_fromIndex, _toIndex, t)!
+          : _toIndex;
+      _toIndex = next;
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
+    final tabs = _SegmentedFilterPillBar._tabs;
     final idx = _activeIndex;
-    final alignX = -1.0 + (idx * 2.0 / (_tabs.length - 1));
+    final trackRadius = BorderRadius.circular(999);
 
-    return Container(
-      height: 38,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
-        color: c.isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : const Color(0xFFEDF4F8).withValues(alpha: 0.42),
-      ),
-      child: Stack(
-        children: [
-          AnimatedAlign(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment(alignX, 0),
-            child: FractionallySizedBox(
-              widthFactor: 1 / _tabs.length,
-              heightFactor: 1.0,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999),
-                  // Dark mode: 5% lighter visible pill; Light mode: clean frosted pill
-                  color: c.isDark
-                      ? Colors.white.withValues(alpha: 0.16)
-                      : Colors.white.withValues(alpha: 0.72),
-                  boxShadow: [
-                    BoxShadow(
-                      color: c.isDark
-                          ? Colors.black.withValues(alpha: 0.32)
-                          : const Color(0xFF2B425E).withValues(alpha: 0.08),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+    return ClipRRect(
+      borderRadius: trackRadius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          height: 38,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            borderRadius: trackRadius,
+            color: c.isDark
+                ? Colors.white.withValues(alpha: 0.06)
+                : const Color(0xFFEDF4F8).withValues(alpha: 0.40),
           ),
-          Row(
-            children: [
-              for (var i = 0; i < _tabs.length; i++)
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onSelect(_tabs[i].$1),
-                    child: Center(
-                      child: AnimatedDefaultTextStyle(
-                        duration: const Duration(milliseconds: 180),
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight:
-                              i == idx ? FontWeight.w700 : FontWeight.w500,
-                          color: i == idx
-                              ? (c.isDark ? Colors.white : c.textPrimary)
-                              : c.textSubtle,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final tabWidth = constraints.maxWidth / tabs.length;
+              final pillHeight = constraints.maxHeight;
+
+              return Stack(
+                children: [
+                  // Liquid gliding droplet pill: stretches elastically mid-slide
+                  AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, _) {
+                      final raw = _controller.value;
+                      final curved = Curves.easeOutBack.transform(
+                        raw.clamp(0.0, 1.0),
+                      );
+                      final travel = (_toIndex - _fromIndex).abs();
+                      final stretch = _controller.isAnimating
+                          ? math.sin(raw * math.pi) *
+                              (tabWidth * 0.28 * travel.clamp(0.5, 1.8))
+                          : 0.0;
+                      // Slight vertical squish while stretching horizontally
+                      final squashY = _controller.isAnimating
+                          ? math.sin(raw * math.pi) * 2.4
+                          : 0.0;
+
+                      final pos = lerpDouble(_fromIndex, _toIndex, curved)!;
+                      final centerX = (pos + 0.5) * tabWidth;
+                      final width = (tabWidth + stretch).clamp(
+                        tabWidth,
+                        constraints.maxWidth,
+                      );
+                      final left = (centerX - width / 2).clamp(
+                        0.0,
+                        constraints.maxWidth - width,
+                      );
+
+                      final pillRadius = BorderRadius.circular(999);
+                      return Positioned(
+                        left: left,
+                        top: squashY * 0.5,
+                        width: width,
+                        height: pillHeight - squashY,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: pillRadius,
+                            boxShadow: [
+                              BoxShadow(
+                                color: c.isDark
+                                    ? Colors.black.withValues(alpha: 0.34)
+                                    : const Color(0xFF2B425E)
+                                        .withValues(alpha: 0.12),
+                                blurRadius: 10,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: pillRadius,
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: pillRadius,
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: c.isDark
+                                        ? [
+                                            Colors.white.withValues(alpha: 0.20),
+                                            Colors.white.withValues(alpha: 0.13),
+                                          ]
+                                        : [
+                                            Colors.white.withValues(alpha: 0.78),
+                                            Colors.white.withValues(alpha: 0.52),
+                                          ],
+                                  ),
+                                ),
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    borderRadius: pillRadius,
+                                    gradient: RadialGradient(
+                                      center: const Alignment(-0.5, -0.9),
+                                      radius: 1.25,
+                                      colors: [
+                                        Colors.white.withValues(
+                                          alpha: c.isDark ? 0.14 : 0.28,
+                                        ),
+                                        Colors.white.withValues(alpha: 0.0),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                        child: Text(
-                          _tabs[i].$2,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
-                ),
-            ],
+                  Row(
+                    children: [
+                      for (var i = 0; i < tabs.length; i++)
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => widget.onSelect(tabs[i].$1),
+                            child: Center(
+                              child: AnimatedDefaultTextStyle(
+                                duration: const Duration(milliseconds: 200),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: i == idx
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: i == idx
+                                      ? (c.isDark ? Colors.white : c.textPrimary)
+                                      : c.textSubtle,
+                                ),
+                                child: Text(
+                                  tabs[i].$2,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
-        ],
+        ),
       ),
     );
   }
