@@ -103,5 +103,25 @@ pub async fn connect_and_migrate(database_url: &str) -> Result<SqlitePool, sqlx:
     .execute(&pool)
     .await?;
 
+    sqlx::query(
+        r#"
+        CREATE TABLE IF NOT EXISTS scheduled_messages (
+            id TEXT PRIMARY KEY NOT NULL,
+            chat_id TEXT NOT NULL,
+            sender_id TEXT NOT NULL,
+            sender_username TEXT NOT NULL,
+            ciphertext TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'text',
+            is_silent INTEGER NOT NULL DEFAULT 0,
+            deliver_at TEXT NOT NULL,
+            delivered INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        "#,
+    )
+    .execute(&pool)
+    .await?;
+
     Ok(pool)
 }

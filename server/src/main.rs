@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 
-use tonychart_server::{build_app, config::Config, db, state::AppState};
+use tonychart_server::{build_app, config::Config, db, scheduled, state::AppState};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[tokio::main]
@@ -19,6 +19,7 @@ async fn main() {
         .expect("failed to initialize database");
 
     let state = AppState::new(pool, cfg.jwt_secret);
+    scheduled::spawn_dispatcher(state.clone());
     let app = build_app(state);
 
     let addr: SocketAddr = format!("{}:{}", cfg.host, cfg.port)

@@ -6,6 +6,7 @@ pub mod error;
 pub mod media;
 pub mod messages;
 pub mod pairing;
+pub mod scheduled;
 pub mod shares;
 pub mod state;
 pub mod ws;
@@ -40,6 +41,9 @@ pub fn build_app(state: AppState) -> Router {
         .route("/api/devices", get(devices::list_devices))
         .route("/api/devices/{id}", delete(devices::delete_device))
         .route("/api/messages/{chat_id}", get(messages::list_messages))
+        .route("/api/messages/schedule", post(scheduled::schedule_message))
+        .route("/api/messages/scheduled", get(scheduled::list_scheduled))
+        .route("/api/messages/scheduled/{id}", delete(scheduled::cancel_scheduled))
         .route("/api/shares", post(shares::create_share))
         .route("/api/shares/{token}", get(shares::get_share).delete(shares::revoke_share))
         .route("/api/chats/{chat_id}/shares", get(shares::list_chat_shares))
