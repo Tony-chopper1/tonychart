@@ -314,9 +314,9 @@ class SettingsScreen extends StatelessWidget {
                       icon: Icons.visibility_off_rounded,
                       color: AppPalette.violet,
                     ),
-                    title: const Text('Passcode & Hidden Vault'),
+                    title: const Text('Private Chat PIN'),
                     subtitle: Text(
-                      'Configure real & decoy PIN (or type /vault in search)',
+                      'Set 4-digit PIN for private chats (or type /vault)',
                       style: TextStyle(fontSize: 12, color: c.textSubtle),
                     ),
                     trailing: Icon(

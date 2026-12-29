@@ -201,3 +201,20 @@ class LinkedDevice {
   final String lastActive;
   final bool isCurrent;
 }
+
+@immutable
+class RecentAccount {
+  const RecentAccount({
+    required this.username,
+    required this.displayName,
+    required this.email,
+    required this.provider,
+    required this.avatarColor,
+  });
+
+  final String username;
+  final String displayName;
+  final String email;
+  final String provider; // 'email' or 'google'
+  final Color avatarColor;
+}

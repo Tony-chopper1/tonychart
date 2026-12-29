@@ -145,6 +145,7 @@ fn generate_recovery_phrase() -> String {
 pub struct RegisterRequest {
     pub username: String,
     pub password: String,
+    pub email: Option<String>,
     pub display_name: Option<String>,
     pub device_name: Option<String>,
     pub platform: Option<String>,
@@ -198,12 +199,14 @@ pub async fn register(
     let password_hash = hash_secret(&req.password)?;
     let recovery_hash = hash_secret(&recovery_phrase)?;
 
+    let email = req.email.unwrap_or_default().trim().to_lowercase();
     sqlx::query(
-        "INSERT INTO users (id, username, display_name, bio, password_hash, recovery_hash, created_at)
-         VALUES (?, ?, ?, '', ?, ?, ?)",
+        "INSERT INTO users (id, username, email, display_name, bio, password_hash, recovery_hash, created_at)
+         VALUES (?, ?, ?, ?, '', ?, ?, ?)",
     )
     .bind(&user_id)
     .bind(&username)
+    .bind(&email)
     .bind(&display_name)
     .bind(&password_hash)
     .bind(&recovery_hash)
@@ -256,23 +259,32 @@ pub async fn login(
     State(state): State<AppState>,
     Json(req): Json<LoginRequest>,
 ) -> Result<Json<AuthResponse>, AppError> {
-    let username = normalize_username(&req.username)?;
-    let row = sqlx::query(
-        "SELECT id, username, display_name, bio, password_hash FROM users WHERE username = ?",
-    )
-    .bind(&username)
-    .fetch_optional(&state.pool)
-    .await?
-    .ok_or_else(|| AppError::Unauthorized("invalid username or password".into()))?;
+    let raw = req.username.trim().to_lowercase();
+    let row = if raw.contains('@') && raw.contains('.') {
+        sqlx::query(
+            "SELECT id, username, display_name, bio, password_hash FROM users WHERE email = ?",
+        )
+        .bind(&raw)
+        .fetch_optional(&state.pool)
+        .await?
+    } else {
+        let username = normalize_username(&raw)?;
+        sqlx::query(
+            "SELECT id, username, display_name, bio, password_hash FROM users WHERE username = ?",
+        )
+        .bind(&username)
+        .fetch_optional(&state.pool)
+        .await?
+    }
+    .ok_or_else(|| AppError::Unauthorized("invalid credentials".into()))?;
 
     let password_hash: String = row.get("password_hash");
     if !verify_secret(&req.password, &password_hash) {
-        return Err(AppError::Unauthorized(
-            "invalid username or password".into(),
-        ));
+        return Err(AppError::Unauthorized("invalid credentials".into()));
     }
 
     let user_id: String = row.get("id");
+    let username: String = row.get("username");
     let display_name: String = row.get("display_name");
     let bio: String = row.get("bio");
 

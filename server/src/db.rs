@@ -16,6 +16,7 @@ pub async fn connect_and_migrate(database_url: &str) -> Result<SqlitePool, sqlx:
         CREATE TABLE IF NOT EXISTS users (
             id TEXT PRIMARY KEY NOT NULL,
             username TEXT UNIQUE NOT NULL,
+            email TEXT NOT NULL DEFAULT '',
             display_name TEXT NOT NULL,
             bio TEXT NOT NULL DEFAULT '',
             password_hash TEXT NOT NULL,
@@ -26,6 +27,11 @@ pub async fn connect_and_migrate(database_url: &str) -> Result<SqlitePool, sqlx:
     )
     .execute(&pool)
     .await?;
+
+    // Best-effort migration for existing local Phase 2 databases
+    let _ = sqlx::query("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''")
+        .execute(&pool)
+        .await;
 
     sqlx::query(
         r#"
