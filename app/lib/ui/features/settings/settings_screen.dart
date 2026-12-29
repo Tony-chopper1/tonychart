@@ -112,6 +112,75 @@ class SettingsScreen extends StatelessWidget {
     bioController.dispose();
   }
 
+  Future<void> _showApprovePairingDialog(BuildContext context) async {
+    final c = TonyColors.of(context);
+    final idController = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => Dialog(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Approve Desktop QR',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: c.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Paste the Pairing ID shown on the desktop QR screen.',
+                  style: TextStyle(fontSize: 12.5, color: c.textSubtle),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: idController,
+                  decoration: InputDecoration(
+                    hintText: 'pairing-id-uuid',
+                    filled: true,
+                    fillColor: c.inputFill,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () =>
+                          Navigator.pop(context, idController.text.trim()),
+                      child: const Text('Approve'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    idController.dispose();
+    if (result == null || result.isEmpty || !context.mounted) return;
+    final msg = await viewModel.approvePairingId(result);
+    if (!context.mounted || msg == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
@@ -282,11 +351,33 @@ class SettingsScreen extends StatelessWidget {
                       color: AppPalette.blueLight,
                     ),
                     title: const Text('Link Desktop Device (QR)'),
+                    subtitle: Text(
+                      viewModel.hasLiveSession
+                          ? 'Live Rust session connected'
+                          : 'Sign in online to sync live devices',
+                      style: TextStyle(fontSize: 12, color: c.textSubtle),
+                    ),
                     trailing: Icon(
                       Icons.chevron_right_rounded,
                       color: c.textSubtle,
                     ),
                     onTap: () => viewModel.setSection(AppSection.qrLink),
+                  ),
+                  ListTile(
+                    leading: const SettingIconBadge(
+                      icon: Icons.verified_rounded,
+                      color: AppPalette.green,
+                    ),
+                    title: const Text('Approve QR Pairing ID'),
+                    subtitle: Text(
+                      'Confirm a waiting desktop QR link',
+                      style: TextStyle(fontSize: 12, color: c.textSubtle),
+                    ),
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: c.textSubtle,
+                    ),
+                    onTap: () => _showApprovePairingDialog(context),
                   ),
                   for (final device in devices)
                     ListTile(

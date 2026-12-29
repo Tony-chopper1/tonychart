@@ -131,4 +131,10 @@ void main() {
     expect(vm.activeFolder, ChatFolder.bots);
     expect(vm.visibleThreads.every((t) => t.isBot), isTrue);
   });
+
+  test('Dark theme is enabled by default', () {
+    final vm = AppViewModel();
+    expect(vm.themeMode, ThemeMode.dark);
+    expect(vm.isDarkMode, isTrue);
+  });
 }
