@@ -208,6 +208,18 @@ class AppViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void forwardMessage({
+    required ChatMessage message,
+    required List<String> targetChatIds,
+  }) {
+    for (final targetId in targetChatIds) {
+      _repository.forwardMessage(source: message, targetChatId: targetId);
+    }
+    if (targetChatIds.isNotEmpty) {
+      notifyListeners();
+    }
+  }
+
   void setDisappearingTimer(String chatId, Duration? duration) {
     _repository.setDisappearingTimer(chatId, duration);
     notifyListeners();

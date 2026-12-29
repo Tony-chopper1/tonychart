@@ -31,6 +31,7 @@ class ChatMessage {
     this.reactions = const {},
     this.attachmentName,
     this.attachmentMeta,
+    this.forwardedFrom,
   });
 
   final String id;
@@ -51,6 +52,7 @@ class ChatMessage {
   final Map<String, int> reactions;
   final String? attachmentName;
   final String? attachmentMeta;
+  final String? forwardedFrom;
 
   ChatMessage copyWith({Map<String, int>? reactions}) {
     return ChatMessage(
@@ -72,6 +74,7 @@ class ChatMessage {
       reactions: reactions ?? this.reactions,
       attachmentName: attachmentName,
       attachmentMeta: attachmentMeta,
+      forwardedFrom: forwardedFrom,
     );
   }
 }

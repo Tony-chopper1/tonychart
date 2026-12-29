@@ -94,6 +94,32 @@ class ChatRepository {
     return msg;
   }
 
+  ChatMessage forwardMessage({
+    required ChatMessage source,
+    required String targetChatId,
+  }) {
+    final thread = getThreadById(targetChatId);
+    final msg = ChatMessage(
+      id: 'm_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(999)}',
+      chatId: targetChatId,
+      senderName: 'You',
+      isOutgoing: true,
+      text: source.text,
+      timestamp: DateTime.now(),
+      kind: source.kind,
+      status: MessageStatus.sent,
+      stickerEmoji: source.stickerEmoji,
+      gifTag: source.gifTag,
+      isStegoHidden: source.isStegoHidden,
+      attachmentName: source.attachmentName,
+      attachmentMeta: source.attachmentMeta,
+      disappearsAfter: thread?.disappearingTimer,
+      forwardedFrom: source.forwardedFrom ?? source.senderName,
+    );
+    _messagesByChat.putIfAbsent(targetChatId, () => []).add(msg);
+    return msg;
+  }
+
   void markAsRead(String chatId) {
     final index = _threads.indexWhere((t) => t.id == chatId);
     if (index == -1) return;
