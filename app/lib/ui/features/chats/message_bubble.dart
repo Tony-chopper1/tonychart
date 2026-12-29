@@ -240,9 +240,10 @@ class _MessageBubbleState extends State<MessageBubble> {
                 ),
               ),
               padding: const EdgeInsets.fromLTRB(15, 11, 14, 9),
-              child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+              child: IntrinsicWidth(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
             if (widget.showSenderName && !isOut && widget.isFirstInGroup)
               Padding(
                 padding: const EdgeInsets.only(bottom: 3),
@@ -433,6 +434,7 @@ class _MessageBubbleState extends State<MessageBubble> {
             ],
           ],
         ),
+              ),
             ),
           ),
         ),
