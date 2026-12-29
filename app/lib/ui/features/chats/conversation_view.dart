@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:tonychart/domain/models/models.dart';
@@ -195,48 +197,31 @@ class _ConversationViewState extends State<ConversationView> {
                   ),
                 ),
               ),
-              // Sage-mint pill button matching the reference "Huddle" pill
-              Tooltip(
-                message: 'Time-based share',
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: widget.onOpenShare,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 13,
-                      vertical: 7,
+              // Bubbly liquid-glass sage-mint Share droplet pill
+              LiquidBubbleButton(
+                tooltip: 'Time-based share',
+                onTap: widget.onOpenShare,
+                radius: 18,
+                height: 34,
+                padding: const EdgeInsets.symmetric(horizontal: 13),
+                tintStart: c.sageBg.withValues(alpha: 0.85),
+                tintEnd: c.sageBg.withValues(alpha: 0.62),
+                borderColor: Colors.white.withValues(alpha: c.isDark ? 0.28 : 0.82),
+                blurSigma: 14,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.timer_outlined, size: 15, color: c.sageText),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Share',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.sageText,
+                      ),
                     ),
-                    decoration: BoxDecoration(
-                      color: c.sageBg,
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: [
-                        BoxShadow(
-                          color: c.sageText.withValues(alpha: 0.12),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.timer_outlined,
-                          size: 15,
-                          color: c.sageText,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'Share',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: c.sageText,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
               ),
               const SizedBox(width: 6),
@@ -416,24 +401,47 @@ class _ConversationViewState extends State<ConversationView> {
                     ),
                   ),
 
-                // Sleek floating white/glass composer pill inside chat card
+                // Sleek floating liquid-glass composer pill inside chat card
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
                   child: Container(
-                    padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
                     decoration: BoxDecoration(
-                      color: c.incomingBubble,
                       borderRadius: BorderRadius.circular(26),
-                      border: Border.all(color: c.panelBorder, width: 1.2),
                       boxShadow: [
                         BoxShadow(
-                          color: c.panelShadow.withValues(alpha: 0.14),
-                          blurRadius: 16,
-                          offset: const Offset(0, 4),
+                          color: c.panelShadow.withValues(alpha: 0.16),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
                         ),
                       ],
                     ),
-                    child: Row(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(26),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: c.isDark
+                                  ? [
+                                      c.incomingBubble.withValues(alpha: 0.72),
+                                      c.incomingBubble.withValues(alpha: 0.50),
+                                    ]
+                                  : [
+                                      Colors.white.withValues(alpha: 0.80),
+                                      Colors.white.withValues(alpha: 0.56),
+                                    ],
+                            ),
+                            borderRadius: BorderRadius.circular(26),
+                            border: Border.all(
+                              color: c.panelBorder,
+                              width: 1.3,
+                            ),
+                          ),
+                          child: Row(
                       children: [
                         PopupMenuButton<String>(
                           tooltip: 'Attach & hidden options',
@@ -551,44 +559,30 @@ class _ConversationViewState extends State<ConversationView> {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(20),
+                        LiquidBubbleButton(
+                          tooltip: 'Send message',
                           onTap: _send,
-                          child: Tooltip(
-                            message: 'Send message',
-                            child: Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [c.selectedStart, c.selectedEnd],
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color:
-                                        c.selectedEnd.withValues(alpha: 0.30),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                              child: Icon(
-                                _scheduledFor != null
-                                    ? Icons.schedule_send_rounded
-                                    : Icons.arrow_upward_rounded,
-                                color: Colors.white,
-                                size: 19,
-                              ),
-                            ),
+                          width: 42,
+                          height: 42,
+                          radius: 21,
+                          blurSigma: 20,
+                          tintStart: c.selectedStart.withValues(alpha: 0.62),
+                          tintEnd: c.selectedEnd.withValues(alpha: 0.84),
+                          child: Icon(
+                            _scheduledFor != null
+                                ? Icons.schedule_send_rounded
+                                : Icons.arrow_upward_rounded,
+                            color: Colors.white,
+                            size: 20,
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
+              ),
+            ),
+          ),
 
                 if (_showPicker)
                   StickerGifPicker(

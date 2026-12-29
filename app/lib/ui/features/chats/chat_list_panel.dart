@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:tonychart/domain/models/models.dart';
 import 'package:tonychart/ui/core/app_theme.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
+import 'package:tonychart/ui/core/glass_surface.dart';
 import 'package:tonychart/ui/core/shared_widgets.dart';
 
 class ChatListPanel extends StatefulWidget {
@@ -314,44 +315,27 @@ class _NewChatButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [c.selectedStart, c.selectedEnd],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
+    return LiquidBubbleButton(
+      onTap: onTap,
+      radius: 16,
+      height: 32,
+      padding: const EdgeInsets.symmetric(horizontal: 11),
+      tintStart: c.selectedStart.withValues(alpha: 0.68),
+      tintEnd: c.selectedEnd.withValues(alpha: 0.86),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.edit_square, color: Colors.white, size: 14),
+          SizedBox(width: 5),
+          Text(
+            'New Chat',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
             ),
-            borderRadius: BorderRadius.circular(14),
-            boxShadow: [
-              BoxShadow(
-                color: c.selectedEnd.withValues(alpha: 0.28),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
           ),
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.edit_square, color: Colors.white, size: 14),
-              SizedBox(width: 5),
-              Text(
-                'New Chat',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }
@@ -441,28 +425,39 @@ class _FloatingChatCardState extends State<_FloatingChatCard> {
         decoration: BoxDecoration(
           gradient: selected
               ? LinearGradient(
-                  colors: [c.selectedStart, c.selectedEnd],
+                  colors: [
+                    c.selectedStart.withValues(alpha: 0.90),
+                    c.selectedEnd.withValues(alpha: 0.94),
+                  ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 )
-              : null,
-          color: selected
-              ? null
-              : _hovered
-                  ? c.hover
-                  : c.cardBg,
+              : LinearGradient(
+                  colors: c.isDark
+                      ? [
+                          (_hovered ? c.hover : c.cardBg).withValues(alpha: 0.72),
+                          (_hovered ? c.hover : c.cardBg).withValues(alpha: 0.48),
+                        ]
+                      : [
+                          Colors.white.withValues(alpha: _hovered ? 0.86 : 0.68),
+                          Colors.white.withValues(alpha: _hovered ? 0.70 : 0.44),
+                        ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: selected
-                ? Colors.white.withValues(alpha: 0.25)
+                ? Colors.white.withValues(alpha: 0.36)
                 : c.cardBorder,
+            width: 1.15,
           ),
           boxShadow: [
             BoxShadow(
               color: selected
-                  ? c.selectedEnd.withValues(alpha: 0.26)
-                  : c.panelShadow.withValues(alpha: 0.06),
-              blurRadius: selected ? 14 : 6,
+                  ? c.selectedEnd.withValues(alpha: 0.28)
+                  : c.panelShadow.withValues(alpha: 0.08),
+              blurRadius: selected ? 16 : 8,
               offset: Offset(0, selected ? 5 : 2),
             ),
           ],

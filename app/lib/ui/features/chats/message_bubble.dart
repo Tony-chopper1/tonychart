@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -44,10 +46,10 @@ class _MessageBubbleState extends State<MessageBubble> {
     final bottomPad = widget.isLastInGroup ? 8.0 : 2.0;
 
     final radius = BorderRadius.only(
-      topLeft: Radius.circular(!isOut && !widget.isFirstInGroup ? 8 : 20),
-      topRight: Radius.circular(isOut && !widget.isFirstInGroup ? 8 : 20),
-      bottomLeft: Radius.circular(!isOut && widget.isLastInGroup ? 6 : 20),
-      bottomRight: Radius.circular(isOut && widget.isLastInGroup ? 6 : 20),
+      topLeft: Radius.circular(!isOut && !widget.isFirstInGroup ? 10 : 24),
+      topRight: Radius.circular(isOut && !widget.isFirstInGroup ? 10 : 24),
+      bottomLeft: Radius.circular(!isOut && widget.isLastInGroup ? 7 : 24),
+      bottomRight: Radius.circular(isOut && widget.isLastInGroup ? 7 : 24),
     );
 
     final metaWidget = Row(
@@ -190,33 +192,55 @@ class _MessageBubbleState extends State<MessageBubble> {
     } else {
       bubbleBody = Container(
         decoration: BoxDecoration(
-          gradient: isOut
-              ? LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [c.outgoingStart, c.outgoingEnd],
-                )
-              : null,
-          color: isOut ? null : c.incomingBubble,
           borderRadius: radius,
-          border: Border.all(
-            color: isOut
-                ? Colors.white.withValues(alpha: 0.22)
-                : c.panelBorder,
-            width: 1,
-          ),
           boxShadow: [
             BoxShadow(
               color: isOut
-                  ? c.outgoingEnd.withValues(alpha: 0.24)
-                  : c.panelShadow.withValues(alpha: 0.12),
-              blurRadius: 14,
+                  ? c.outgoingEnd.withValues(alpha: 0.28)
+                  : c.panelShadow.withValues(alpha: 0.14),
+              blurRadius: 16,
               offset: const Offset(0, 5),
             ),
           ],
         ),
-        padding: const EdgeInsets.fromLTRB(15, 11, 14, 9),
-        child: Column(
+        child: ClipRRect(
+          borderRadius: radius,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: isOut
+                    ? LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          c.outgoingStart.withValues(alpha: 0.90),
+                          c.outgoingEnd.withValues(alpha: 0.94),
+                        ],
+                      )
+                    : LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: c.isDark
+                            ? [
+                                c.incomingBubble.withValues(alpha: 0.72),
+                                c.incomingBubble.withValues(alpha: 0.50),
+                              ]
+                            : [
+                                Colors.white.withValues(alpha: 0.78),
+                                Colors.white.withValues(alpha: 0.52),
+                              ],
+                      ),
+                borderRadius: radius,
+                border: Border.all(
+                  color: isOut
+                      ? Colors.white.withValues(alpha: 0.34)
+                      : c.panelBorder,
+                  width: 1.2,
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(15, 11, 14, 9),
+              child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (widget.showSenderName && !isOut && widget.isFirstInGroup)
@@ -411,6 +435,9 @@ class _MessageBubbleState extends State<MessageBubble> {
               ),
             ],
           ],
+        ),
+            ),
+          ),
         ),
       );
     }

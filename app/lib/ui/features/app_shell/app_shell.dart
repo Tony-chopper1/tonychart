@@ -430,31 +430,67 @@ class _RailItem extends StatelessWidget {
             children: [
               AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
-                width: 44,
-                height: 44,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
                   gradient: selected
                       ? LinearGradient(
-                          colors: [c.selectedStart, c.selectedEnd],
+                          colors: [
+                            c.selectedStart.withValues(alpha: 0.78),
+                            c.selectedEnd.withValues(alpha: 0.90),
+                          ],
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                         )
                       : null,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
+                  border: selected
+                      ? Border.all(
+                          color: Colors.white.withValues(alpha: 0.56),
+                          width: 1.3,
+                        )
+                      : null,
                   boxShadow: selected
                       ? [
                           BoxShadow(
-                            color: c.selectedEnd.withValues(alpha: 0.28),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
+                            color: c.selectedEnd.withValues(alpha: 0.30),
+                            blurRadius: 12,
+                            offset: const Offset(0, 5),
                           ),
                         ]
                       : null,
                 ),
-                child: Icon(
-                  icon,
-                  size: 20,
-                  color: selected ? Colors.white : c.textSubtle,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (selected)
+                      Positioned(
+                        top: 2.5,
+                        left: 9,
+                        right: 9,
+                        height: 14,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(999),
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.52),
+                                  Colors.white.withValues(alpha: 0.02),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    Icon(
+                      icon,
+                      size: 20,
+                      color: selected ? Colors.white : c.textSubtle,
+                    ),
+                  ],
                 ),
               ),
               if (badgeCount > 0)
