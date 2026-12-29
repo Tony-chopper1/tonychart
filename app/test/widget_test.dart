@@ -106,4 +106,20 @@ void main() {
 
     expect(find.textContaining('https://tonychart.app/s/'), findsOneWidget);
   });
+
+  test('Forwarding a message copies it to selected chats with attribution', () {
+    final vm = AppViewModel();
+    final original = vm.messagesFor('c_maya').first;
+    vm.forwardMessage(
+      message: original,
+      targetChatIds: const ['c_alex', 'c_core'],
+    );
+
+    final alexLast = vm.messagesFor('c_alex').last;
+    final coreLast = vm.messagesFor('c_core').last;
+    expect(alexLast.text, original.text);
+    expect(alexLast.forwardedFrom, 'Maya Lin');
+    expect(coreLast.text, original.text);
+    expect(coreLast.forwardedFrom, 'Maya Lin');
+  });
 }

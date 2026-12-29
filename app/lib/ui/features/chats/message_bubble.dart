@@ -17,6 +17,7 @@ class MessageBubble extends StatefulWidget {
     required this.isLastInGroup,
     required this.onReply,
     required this.onReact,
+    required this.onForward,
   });
 
   final ChatMessage message;
@@ -25,6 +26,7 @@ class MessageBubble extends StatefulWidget {
   final bool isLastInGroup;
   final VoidCallback onReply;
   final ValueChanged<String> onReact;
+  final VoidCallback onForward;
 
   @override
   State<MessageBubble> createState() => _MessageBubbleState();
@@ -33,6 +35,53 @@ class MessageBubble extends StatefulWidget {
 class _MessageBubbleState extends State<MessageBubble> {
   bool _stegoRevealed = false;
   bool _hovered = false;
+
+  Future<void> _showMessageActions(BuildContext context) {
+    final msg = widget.message;
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.reply_rounded),
+              title: const Text('Reply'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                widget.onReply();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.shortcut_rounded),
+              title: const Text('Forward'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                widget.onForward();
+              },
+            ),
+            if (msg.kind == MessageKind.text)
+              ListTile(
+                leading: const Icon(Icons.copy_rounded),
+                title: const Text('Copy'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  Clipboard.setData(ClipboardData(text: msg.text));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Copied'),
+                      duration: Duration(seconds: 1),
+                    ),
+                  );
+                },
+              ),
+            const SizedBox(height: 6),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -244,6 +293,30 @@ class _MessageBubbleState extends State<MessageBubble> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+            if (msg.forwardedFrom != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.shortcut_rounded,
+                      size: 12.5,
+                      color: isOut ? c.metaOutgoing : c.accent,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Forwarded from ${msg.forwardedFrom}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontStyle: FontStyle.italic,
+                        fontWeight: FontWeight.w500,
+                        color: isOut ? c.metaOutgoing : c.accent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (widget.showSenderName && !isOut && widget.isFirstInGroup)
               Padding(
                 padding: const EdgeInsets.only(bottom: 3),
@@ -457,6 +530,11 @@ class _MessageBubbleState extends State<MessageBubble> {
             tooltip: 'Reply',
             onTap: widget.onReply,
           ),
+          _MiniActionIcon(
+            icon: Icons.shortcut_rounded,
+            tooltip: 'Forward',
+            onTap: widget.onForward,
+          ),
           if (msg.kind == MessageKind.text)
             _MiniActionIcon(
               icon: Icons.copy_rounded,
@@ -524,7 +602,7 @@ class _MessageBubbleState extends State<MessageBubble> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 460),
                 child: GestureDetector(
-                  onLongPress: widget.onReply,
+                  onLongPress: () => _showMessageActions(context),
                   child: bubbleWithReactions,
                 ),
               ),

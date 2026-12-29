@@ -7,6 +7,7 @@ import 'package:tonychart/ui/core/app_theme.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
 import 'package:tonychart/ui/core/glass_surface.dart';
 import 'package:tonychart/ui/core/shared_widgets.dart';
+import 'package:tonychart/ui/features/chats/forward_message_dialog.dart';
 import 'package:tonychart/ui/features/chats/message_bubble.dart';
 import 'package:tonychart/ui/features/chats/sticker_gif_picker.dart';
 
@@ -278,6 +279,11 @@ class _ConversationViewState extends State<ConversationView> {
                           chatId: thread.id,
                           messageId: msg.id,
                           emoji: emoji,
+                        ),
+                        onForward: () => ForwardMessageDialog.show(
+                          context,
+                          message: msg,
+                          viewModel: widget.viewModel,
                         ),
                       );
 
