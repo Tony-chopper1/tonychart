@@ -426,12 +426,12 @@ class _ConversationViewState extends State<ConversationView> {
                               end: Alignment.bottomRight,
                               colors: c.isDark
                                   ? [
-                                      c.incomingBubble.withValues(alpha: 0.72),
-                                      c.incomingBubble.withValues(alpha: 0.50),
+                                      c.incomingBubble.withValues(alpha: 0.52),
+                                      c.incomingBubble.withValues(alpha: 0.34),
                                     ]
                                   : [
-                                      Colors.white.withValues(alpha: 0.80),
                                       Colors.white.withValues(alpha: 0.56),
+                                      Colors.white.withValues(alpha: 0.36),
                                     ],
                             ),
                             borderRadius: BorderRadius.circular(26),

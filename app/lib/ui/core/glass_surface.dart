@@ -98,7 +98,7 @@ class GlassPanel extends StatelessWidget {
     required this.child,
     this.radius = 24,
     this.padding,
-    this.blurSigma = 24,
+    this.blurSigma = 30,
   });
 
   final Widget child;
@@ -116,8 +116,8 @@ class GlassPanel extends StatelessWidget {
         borderRadius: br,
         boxShadow: [
           BoxShadow(
-            color: c.panelShadow,
-            blurRadius: 28,
+            color: c.panelShadow.withValues(alpha: c.isDark ? 0.34 : 0.14),
+            blurRadius: 32,
             offset: const Offset(0, 12),
           ),
         ],
@@ -126,34 +126,94 @@ class GlassPanel extends StatelessWidget {
         borderRadius: br,
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-          child: Container(
-            padding: padding,
-            decoration: BoxDecoration(
-              borderRadius: br,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: c.isDark
-                    ? [
-                        c.panelBg.withValues(alpha: 0.62),
-                        c.panelBg.withValues(alpha: 0.44),
-                      ]
-                    : [
-                        Colors.white.withValues(alpha: 0.68),
-                        Colors.white.withValues(alpha: 0.40),
-                      ],
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: br,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: c.isDark
+                          ? [
+                              c.panelBg.withValues(alpha: 0.44),
+                              c.panelBg.withValues(alpha: 0.30),
+                            ]
+                          : [
+                              Colors.white.withValues(alpha: 0.44),
+                              Colors.white.withValues(alpha: 0.24),
+                            ],
+                    ),
+                    border: Border.all(
+                      color: c.isDark
+                          ? Colors.white.withValues(alpha: 0.10)
+                          : Colors.white.withValues(alpha: 0.48),
+                      width: 1.0,
+                    ),
+                  ),
+                ),
               ),
-              border: Border.all(
-                color: c.panelBorder,
-                width: 1.4,
+              const Positioned.fill(
+                child: IgnorePointer(child: _MatteGrainOverlay()),
               ),
-            ),
-            child: child,
+              Padding(
+                padding: padding ?? EdgeInsets.zero,
+                child: child,
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+/// Ultra-subtle bead-blasted matte grain texture (zero image asset needed).
+class _MatteGrainOverlay extends StatelessWidget {
+  const _MatteGrainOverlay();
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = TonyColors.of(context).isDark;
+    return CustomPaint(painter: _MatteGrainPainter(isDark: isDark));
+  }
+}
+
+class _MatteGrainPainter extends CustomPainter {
+  const _MatteGrainPainter({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final lightDot = Paint()
+      ..color = Colors.white.withValues(alpha: isDark ? 0.032 : 0.075);
+    final darkDot = Paint()
+      ..color = Colors.black.withValues(alpha: isDark ? 0.05 : 0.018);
+
+    const step = 7.0;
+    final cols = (size.width / step).ceil();
+    final rows = (size.height / step).ceil();
+    for (var y = 0; y < rows; y++) {
+      for (var x = 0; x < cols; x++) {
+        // Fast deterministic hash for fine matte frosted scatter
+        final h = (x * 374761393 + y * 668265263) ^ ((x + y) * 1274126177);
+        if ((h & 3) == 0) {
+          final dx = ((h >> 4) & 3) * 1.4;
+          final dy = ((h >> 6) & 3) * 1.4;
+          canvas.drawRect(
+            Rect.fromLTWH(x * step + dx, y * step + dy, 1.3, 1.3),
+            ((h >> 2) & 1) == 0 ? lightDot : darkDot,
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MatteGrainPainter oldDelegate) =>
+      oldDelegate.isDark != isDark;
 }
 
 /// Subtle translucent glass sheen inside the active conversation card
