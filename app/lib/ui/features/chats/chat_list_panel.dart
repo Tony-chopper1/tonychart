@@ -227,28 +227,10 @@ class _ChatListPanelState extends State<ChatListPanel> {
               ),
             ),
             const SizedBox(height: 6),
-            // Pill filter tabs
-            SizedBox(
-              height: 32,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final entry in const [
-                    (ChatFolder.all, 'All'),
-                    (ChatFolder.unread, 'Unread'),
-                    (ChatFolder.groups, 'Groups'),
-                    (ChatFolder.bots, 'Bots'),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: _FilterPill(
-                        label: entry.$2,
-                        selected: vm.activeFolder == entry.$1,
-                        onTap: () => vm.setFolder(entry.$1),
-                      ),
-                    ),
-                ],
-              ),
+            // Segmented rounded pill tab bar (All | Unread | Groups | Bots)
+            _SegmentedFilterPillBar(
+              activeFolder: vm.activeFolder,
+              onSelect: vm.setFolder,
             ),
           ],
           const SizedBox(height: 10),
@@ -332,42 +314,101 @@ class _NewChatButton extends StatelessWidget {
   }
 }
 
-class _FilterPill extends StatelessWidget {
-  const _FilterPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
+class _SegmentedFilterPillBar extends StatelessWidget {
+  const _SegmentedFilterPillBar({
+    required this.activeFolder,
+    required this.onSelect,
   });
 
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+  final ChatFolder activeFolder;
+  final ValueChanged<ChatFolder> onSelect;
+
+  static const _tabs = [
+    (ChatFolder.all, 'All'),
+    (ChatFolder.unread, 'Unread'),
+    (ChatFolder.groups, 'Groups'),
+    (ChatFolder.bots, 'Bots'),
+  ];
+
+  int get _activeIndex {
+    final idx = _tabs.indexWhere((t) => t.$1 == activeFolder);
+    return idx == -1 ? 0 : idx;
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 13),
-        decoration: BoxDecoration(
-          gradient: selected
-              ? LinearGradient(colors: [c.selectedStart, c.selectedEnd])
-              : null,
-          color: selected ? null : Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? Colors.white : c.textSubtle,
+    final idx = _activeIndex;
+    final alignX = -1.0 + (idx * 2.0 / (_tabs.length - 1));
+
+    return Container(
+      height: 38,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        color: c.isDark
+            ? Colors.white.withValues(alpha: 0.06)
+            : const Color(0xFFEDF4F8).withValues(alpha: 0.42),
+      ),
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment(alignX, 0),
+            child: FractionallySizedBox(
+              widthFactor: 1 / _tabs.length,
+              heightFactor: 1.0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  // Dark mode: 5% lighter visible pill; Light mode: clean frosted pill
+                  color: c.isDark
+                      ? Colors.white.withValues(alpha: 0.16)
+                      : Colors.white.withValues(alpha: 0.72),
+                  boxShadow: [
+                    BoxShadow(
+                      color: c.isDark
+                          ? Colors.black.withValues(alpha: 0.32)
+                          : const Color(0xFF2B425E).withValues(alpha: 0.08),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-        ),
+          Row(
+            children: [
+              for (var i = 0; i < _tabs.length; i++)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onSelect(_tabs[i].$1),
+                    child: Center(
+                      child: AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 180),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight:
+                              i == idx ? FontWeight.w700 : FontWeight.w500,
+                          color: i == idx
+                              ? (c.isDark ? Colors.white : c.textPrimary)
+                              : c.textSubtle,
+                        ),
+                        child: Text(
+                          _tabs[i].$2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
