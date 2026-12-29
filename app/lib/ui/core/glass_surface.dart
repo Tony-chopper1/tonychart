@@ -333,14 +333,243 @@ class ChatMeshCanvas extends StatelessWidget {
                 ],
         ),
       ),
-      child: Stack(
-        children: [
-          const Positioned.fill(child: ChatMascotWatermark()),
-          child,
-        ],
+      child: ClipRect(
+        child: Stack(
+          children: [
+            const Positioned.fill(
+              child: IgnorePointer(child: _ChatTopWave()),
+            ),
+            const Positioned.fill(child: ChatMascotWatermark()),
+            child,
+          ],
+        ),
       ),
     );
   }
+}
+
+/// Layered translucent liquid-glass wave ribbons draped along the top edge
+/// of the message section block.
+class _ChatTopWave extends StatefulWidget {
+  const _ChatTopWave();
+
+  @override
+  State<_ChatTopWave> createState() => _ChatTopWaveState();
+}
+
+class _ChatTopWaveState extends State<_ChatTopWave>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 16),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = TonyColors.of(context).isDark;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return CustomPaint(
+          painter: _ChatTopWavePainter(
+            isDark: isDark,
+            phase: _controller.value * 2 * math.pi,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ChatTopWavePainter extends CustomPainter {
+  const _ChatTopWavePainter({
+    required this.isDark,
+    required this.phase,
+  });
+
+  final bool isDark;
+  final double phase;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+
+    final maxBand = (size.height * 0.25).clamp(112.0, 174.0);
+
+    final layers = isDark
+        ? const [
+            _WaveLayerSpec(
+              depthFactor: 1.0,
+              amp1: 28.0,
+              amp2: 11.0,
+              freq1: 2.2,
+              freq2: 3.6,
+              speed: 1.0,
+              phaseOffset: 0.9,
+              topColor: Color(0x5228559A), // deep sapphire ~0.32
+              bottomColor: Color(0x141B3B6E), // ~0.08
+              rimAlpha: 0.14,
+              rimWidth: 1.05,
+            ),
+            _WaveLayerSpec(
+              depthFactor: 0.72,
+              amp1: 24.0,
+              amp2: 9.0,
+              freq1: 2.5,
+              freq2: 4.0,
+              speed: -0.9,
+              phaseOffset: 2.6,
+              topColor: Color(0x451F6A78), // ocean teal ~0.27
+              bottomColor: Color(0x10154A54), // ~0.06
+              rimAlpha: 0.17,
+              rimWidth: 1.15,
+            ),
+            _WaveLayerSpec(
+              depthFactor: 0.45,
+              amp1: 18.0,
+              amp2: 7.5,
+              freq1: 2.0,
+              freq2: 3.2,
+              speed: 0.75,
+              phaseOffset: 4.7,
+              topColor: Color(0x308EB8F0), // smoky frost blue-white ~0.19
+              bottomColor: Color(0x0AA8C7F0), // ~0.04
+              rimAlpha: 0.20,
+              rimWidth: 1.15,
+            ),
+          ]
+        : const [
+            _WaveLayerSpec(
+              depthFactor: 1.0,
+              amp1: 28.0,
+              amp2: 11.0,
+              freq1: 2.2,
+              freq2: 3.6,
+              speed: 1.0,
+              phaseOffset: 0.9,
+              topColor: Color(0x4A6FA0C8), // slate sea-mist ~0.29
+              bottomColor: Color(0x146FA0C8), // ~0.08
+              rimAlpha: 0.44,
+              rimWidth: 1.15,
+            ),
+            _WaveLayerSpec(
+              depthFactor: 0.72,
+              amp1: 24.0,
+              amp2: 9.0,
+              freq1: 2.5,
+              freq2: 4.0,
+              speed: -0.9,
+              phaseOffset: 2.6,
+              topColor: Color(0x407BC0B8), // soft aqua-sage ~0.25
+              bottomColor: Color(0x127BC0B8), // ~0.07
+              rimAlpha: 0.54,
+              rimWidth: 1.25,
+            ),
+            _WaveLayerSpec(
+              depthFactor: 0.45,
+              amp1: 18.0,
+              amp2: 7.5,
+              freq1: 2.0,
+              freq2: 3.2,
+              speed: 0.75,
+              phaseOffset: 4.7,
+              topColor: Color(0x75FFFFFF), // crystal white ~0.46
+              bottomColor: Color(0x1CFFFFFF), // ~0.11
+              rimAlpha: 0.68,
+              rimWidth: 1.3,
+            ),
+          ];
+
+    for (final layer in layers) {
+      final baseY = maxBand * layer.depthFactor * 0.78;
+      final fillPath = Path()..moveTo(0, 0);
+      final crestPath = Path();
+
+      final steps = (size.width / 8.0).ceil().clamp(24, 240);
+      for (var i = 0; i <= steps; i++) {
+        final t = i / steps;
+        final x = t * size.width;
+        final y = baseY +
+            math.sin(t * layer.freq1 * math.pi + phase * layer.speed + layer.phaseOffset) *
+                layer.amp1 +
+            math.cos(t * layer.freq2 * math.pi - phase * layer.speed * 0.7 + layer.phaseOffset * 1.3) *
+                layer.amp2;
+        fillPath.lineTo(x, y);
+        if (i == 0) {
+          crestPath.moveTo(x, y);
+        } else {
+          crestPath.lineTo(x, y);
+        }
+      }
+
+      fillPath
+        ..lineTo(size.width, 0)
+        ..close();
+
+      final gradRect = Rect.fromLTWH(0, 0, size.width, maxBand + 28);
+      canvas.drawPath(
+        fillPath,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [layer.topColor, layer.bottomColor],
+          ).createShader(gradRect),
+      );
+
+      canvas.drawPath(
+        crestPath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = layer.rimWidth
+          ..color = Colors.white.withValues(alpha: layer.rimAlpha),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChatTopWavePainter oldDelegate) =>
+      oldDelegate.isDark != isDark || oldDelegate.phase != phase;
+}
+
+class _WaveLayerSpec {
+  const _WaveLayerSpec({
+    required this.depthFactor,
+    required this.amp1,
+    required this.amp2,
+    required this.freq1,
+    required this.freq2,
+    required this.speed,
+    required this.phaseOffset,
+    required this.topColor,
+    required this.bottomColor,
+    required this.rimAlpha,
+    required this.rimWidth,
+  });
+
+  final double depthFactor;
+  final double amp1;
+  final double amp2;
+  final double freq1;
+  final double freq2;
+  final double speed;
+  final double phaseOffset;
+  final Color topColor;
+  final Color bottomColor;
+  final double rimAlpha;
+  final double rimWidth;
 }
 
 /// Plump bubbly liquid-morphism button with BackdropFilter blur, curved top
