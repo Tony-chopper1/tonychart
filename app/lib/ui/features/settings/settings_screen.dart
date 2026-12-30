@@ -59,6 +59,25 @@ class SettingsScreen extends StatelessWidget {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  Future<void> _showServerUrlDialog(BuildContext context) async {
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => _ServerUrlDialog(initialUrl: viewModel.apiBaseUrl),
+    );
+    if (result == null || result.isEmpty || !context.mounted) return;
+    final online = await viewModel.setServerUrl(result);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          online
+              ? 'Connected to ${viewModel.apiBaseUrl}'
+              : 'Saved ${viewModel.apiBaseUrl} (server unreachable)',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
@@ -326,6 +345,25 @@ class SettingsScreen extends StatelessWidget {
               const _SectionLabel('Devices'),
               _SettingsGroup(
                 children: [
+                  ListTile(
+                    leading: SettingIconBadge(
+                      icon: Icons.dns_rounded,
+                      color: viewModel.wsConnected || viewModel.serverOnline
+                          ? AppPalette.green
+                          : AppPalette.orange,
+                    ),
+                    title: const Text('Server URL'),
+                    subtitle: Text(
+                      '${viewModel.apiBaseUrl} · ${viewModel.wsConnected ? 'Live' : viewModel.serverOnline ? 'Online' : 'Offline'}',
+                      style: TextStyle(fontSize: 12, color: c.textSubtle),
+                    ),
+                    trailing: Icon(
+                      Icons.edit_outlined,
+                      size: 18,
+                      color: c.textSubtle,
+                    ),
+                    onTap: () => _showServerUrlDialog(context),
+                  ),
                   ListTile(
                     leading: const SettingIconBadge(
                       icon: Icons.qr_code_2_rounded,
@@ -724,6 +762,92 @@ class _ApprovePairingDialogState extends State<_ApprovePairingDialog> {
                     onPressed: () =>
                         Navigator.pop(context, _idController.text.trim()),
                     child: const Text('Approve'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ServerUrlDialog extends StatefulWidget {
+  const _ServerUrlDialog({required this.initialUrl});
+
+  final String initialUrl;
+
+  @override
+  State<_ServerUrlDialog> createState() => _ServerUrlDialogState();
+}
+
+class _ServerUrlDialogState extends State<_ServerUrlDialog> {
+  late final TextEditingController _urlController;
+
+  @override
+  void initState() {
+    super.initState();
+    _urlController = TextEditingController(text: widget.initialUrl);
+  }
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Relay Server URL',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: c.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'On Linux use http://127.0.0.1:8080. On Android over Wi-Fi use your laptop LAN IP (e.g. http://192.168.1.10:8080).',
+                style: TextStyle(fontSize: 12.5, color: c.textSubtle),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _urlController,
+                decoration: InputDecoration(
+                  hintText: 'http://192.168.1.10:8080',
+                  filled: true,
+                  fillColor: c.inputFill,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: () =>
+                        Navigator.pop(context, _urlController.text.trim()),
+                    child: const Text('Save & Connect'),
                   ),
                 ],
               ),

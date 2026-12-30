@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tonychart/data/repositories/chat_repository.dart';
 import 'package:tonychart/data/services/e2ee_service.dart';
 import 'package:tonychart/data/services/stego_service.dart';
 import 'package:tonychart/domain/models/models.dart';
@@ -374,5 +377,149 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(vm.currentDisplayName, 'Pavan Chand');
     expect(find.text('Pavan Chand'), findsOneWidget);
+  });
+
+  test('Session, chats, and messages persist across app restarts', () async {
+    SharedPreferences.setMockInitialValues({});
+
+    final vm1 = AppViewModel()..signIn('pavan', email: 'pavan@gmail.com', displayName: 'Pavan');
+    final chat = vm1.createNewChat(title: 'Alice', handle: '@alice');
+    vm1.sendTextMessage(chatId: chat.id, text: 'Persisted hello');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    // Simulate closing and reopening the app with a brand-new ViewModel
+    final vm2 = AppViewModel();
+    expect(vm2.isAuthenticated, isFalse);
+    await vm2.loadPersistedSession();
+
+    expect(vm2.isAuthenticated, isTrue);
+    expect(vm2.currentUsername, '@pavan');
+    expect(vm2.currentEmail, 'pavan@gmail.com');
+    expect(vm2.visibleThreads.any((t) => t.handle == '@alice'), isTrue);
+    final restoredChat = vm2.visibleThreads.firstWhere((t) => t.handle == '@alice');
+    expect(vm2.messagesFor(restoredChat.id).last.text, 'Persisted hello');
+  });
+
+  testWidgets('Invalid email or offline submit does NOT bypass login',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final vm = AppViewModel();
+    await tester.pumpWidget(TonyChartApp(viewModel: vm));
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Enter username'),
+      'real_user',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Enter email'),
+      'not-an-email',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Enter password'),
+      'secret123',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign Up'));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(vm.isAuthenticated, isFalse);
+    expect(find.text('Please enter a valid email address.'), findsOneWidget);
+
+    // Valid format but server offline must still refuse bypass login
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Enter email'),
+      'user@example.com',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign Up'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(vm.isAuthenticated, isFalse);
+    expect(find.textContaining('Cannot reach server'), findsOneWidget);
+  });
+
+  test('Canonical dmRoomId is symmetric and incoming WS messages auto-create threads',
+      () {
+    SharedPreferences.setMockInitialValues({});
+    expect(
+      ChatRepository.dmRoomId('@Alice', 'bob'),
+      ChatRepository.dmRoomId('Bob', '@alice'),
+    );
+    expect(ChatRepository.dmRoomId('@Alice', 'bob'), 'dm:alice:bob');
+
+    final vm = AppViewModel()..signIn('bob', email: 'bob@example.com');
+    expect(vm.visibleThreads, isEmpty);
+
+    // Incoming DM text from Alice arrives over WebSocket
+    final added = vm.handleIncomingServerMessageForTest({
+      'id': 'srv_msg_1',
+      'chat_id': 'dm:alice:bob',
+      'sender_username': '@alice',
+      'ciphertext': 'Instant hello from Alice!',
+      'kind': 'text',
+      'is_silent': false,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+    expect(added, isTrue);
+    expect(vm.visibleThreads.length, 1);
+    final thread = vm.visibleThreads.first;
+    expect(thread.handle, '@alice');
+    expect(thread.unreadCount, 1);
+    expect(vm.messagesFor(thread.id).last.text, 'Instant hello from Alice!');
+    expect(vm.messagesFor(thread.id).last.isOutgoing, isFalse);
+
+    // Duplicate message ID is ignored cleanly
+    expect(
+      vm.handleIncomingServerMessageForTest({
+        'id': 'srv_msg_1',
+        'chat_id': 'dm:alice:bob',
+        'sender_username': '@alice',
+        'ciphertext': 'Instant hello from Alice!',
+        'kind': 'text',
+        'is_silent': false,
+        'created_at': DateTime.now().toIso8601String(),
+      }),
+      isFalse,
+    );
+
+    // Incoming image envelope creates MessageKind.image + Media -> Images entry
+    final imgAdded = vm.handleIncomingServerMessageForTest({
+      'id': 'srv_img_1',
+      'chat_id': 'dm:alice:bob',
+      'sender_username': '@alice',
+      'ciphertext': jsonEncode({
+        'v': 1,
+        'name': 'sunset.jpg',
+        'meta': '240 KB · Photo',
+        'blob_id': 'blob_abc',
+        'caption': 'From Android!',
+      }),
+      'kind': 'image',
+      'is_silent': false,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+    expect(imgAdded, isTrue);
+    final last = vm.messagesFor(thread.id).last;
+    expect(last.kind, MessageKind.image);
+    expect(last.attachmentName, 'sunset.jpg');
+    expect(last.text, 'From Android!');
+    expect(last.mediaBlobId, 'blob_abc');
+    expect(vm.mediaItemsFor(MediaCategory.images).any((m) => m.title == 'sunset.jpg'), isTrue);
+
+    // DM between two unrelated users is ignored
+    expect(
+      vm.handleIncomingServerMessageForTest({
+        'id': 'srv_other_1',
+        'chat_id': 'dm:charlie:dave',
+        'sender_username': '@charlie',
+        'ciphertext': 'Private!',
+        'kind': 'text',
+        'is_silent': false,
+        'created_at': DateTime.now().toIso8601String(),
+      }),
+      isFalse,
+    );
   });
 }

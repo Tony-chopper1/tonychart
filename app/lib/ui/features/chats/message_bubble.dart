@@ -439,6 +439,65 @@ class _MessageBubbleState extends State<MessageBubble> {
                   metaWidget,
                 ],
               ),
+            ] else if (msg.kind == MessageKind.image) ...[
+              Container(
+                width: 220,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: c.inputFill,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.photo_outlined,
+                      size: 26,
+                      color: isOut ? Colors.white : c.accent,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            msg.attachmentName ?? 'Encrypted photo',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: isOut ? Colors.white : c.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            msg.mediaBlobId != null
+                                ? 'Downloading encrypted photo…'
+                                : (msg.attachmentMeta ?? 'Local photo'),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isOut ? Colors.white70 : c.textSubtle,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (msg.text.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  msg.text,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: isOut ? Colors.white : c.textPrimary,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 3),
+              metaWidget,
             ] else if (msg.kind == MessageKind.file) ...[
               Container(
                 padding: const EdgeInsets.all(10),

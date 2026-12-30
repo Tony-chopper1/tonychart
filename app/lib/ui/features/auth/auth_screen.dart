@@ -3,7 +3,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:tonychart/ui/core/app_theme.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
 import 'package:tonychart/ui/core/shared_widgets.dart';
-import 'package:tonychart/ui/features/auth/google_account_picker_dialog.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.viewModel});
@@ -38,17 +37,36 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
+  static final RegExp _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
   Future<void> _submitEmailAuth() async {
     final username = _usernameController.text.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    if (_isSignUp && username.isEmpty) {
-      setState(() => _statusMessage = 'Please enter a username.');
-      return;
+    if (_isSignUp) {
+      if (username.isEmpty || username.replaceFirst(RegExp(r'^@'), '').length < 3) {
+        setState(() => _statusMessage = 'Username must be at least 3 characters.');
+        return;
+      }
+      if (!_emailRegex.hasMatch(email)) {
+        setState(() => _statusMessage = 'Please enter a valid email address.');
+        return;
+      }
+    } else {
+      final identifier = email.isNotEmpty ? email : username;
+      if (identifier.isEmpty) {
+        setState(() => _statusMessage = 'Please enter your email or username.');
+        return;
+      }
+      if (identifier.contains('@') && !_emailRegex.hasMatch(identifier)) {
+        setState(() => _statusMessage = 'Please enter a valid email address.');
+        return;
+      }
     }
-    if (!_isSignUp && email.isEmpty && username.isEmpty) {
-      setState(() => _statusMessage = 'Please enter your email or username.');
+
+    if (password.length < 6) {
+      setState(() => _statusMessage = 'Password must be at least 6 characters.');
       return;
     }
 
@@ -57,54 +75,64 @@ class _AuthScreenState extends State<AuthScreen> {
       _statusMessage = null;
     });
 
-    // Prefer Firebase Auth when initialized (Android / iOS / macOS / Windows)
-    if (widget.viewModel.isFirebaseReady &&
-        email.isNotEmpty &&
-        password.length >= 6) {
+    final identifier = email.isNotEmpty ? email : username;
+
+    // 1. Prefer real Firebase Auth when initialized (Android / iOS / macOS / Windows)
+    if (widget.viewModel.isFirebaseReady && _emailRegex.hasMatch(identifier)) {
       final ok = _isSignUp
           ? await widget.viewModel.signUpWithFirebaseEmail(
               username: username,
-              email: email,
+              email: identifier,
               password: password,
             )
           : await widget.viewModel.loginWithFirebaseEmail(
-              email: email,
+              email: identifier,
               password: password,
             );
       if (mounted) {
         setState(() {
           _busy = false;
-          if (!ok) _statusMessage = widget.viewModel.authError;
+          if (!ok) {
+            _statusMessage =
+                widget.viewModel.authError ?? 'Authentication failed.';
+          }
         });
       }
       return;
     }
 
+    // 2. Otherwise verify strictly against the Rust Axum server (NEVER bypass offline!)
     final online = await widget.viewModel.checkServerHealth();
-    if (!online || password.isEmpty) {
-      widget.viewModel.signIn(
-        username.isNotEmpty ? username : email.split('@').first,
-        email: email.isNotEmpty ? email : null,
-      );
-      if (mounted) setState(() => _busy = false);
+    if (!online) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _statusMessage =
+              'Cannot reach server at ${widget.viewModel.apiBaseUrl}. '
+              'Start the server or update Server URL below.';
+        });
+      }
       return;
     }
 
     final ok = _isSignUp
         ? await widget.viewModel.registerWithServer(
             username: username,
-            email: email.isEmpty ? null : email,
+            email: email,
             password: password,
           )
         : await widget.viewModel.loginWithServer(
-            username: email.isNotEmpty ? email : username,
+            username: identifier,
             password: password,
           );
 
     if (mounted) {
       setState(() {
         _busy = false;
-        if (!ok) _statusMessage = widget.viewModel.authError;
+        if (!ok) {
+          _statusMessage =
+              widget.viewModel.authError ?? 'Invalid email/username or password.';
+        }
       });
     }
   }
@@ -138,18 +166,33 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
 
-    final chosen = await GoogleAccountPickerDialog.show(context);
-    if (chosen == null || !mounted) return;
+    setState(() {
+      _statusMessage =
+          'Google Sign-In requires the native Android/iOS/macOS app. '
+          'Use Email & Password or QR Code on Linux.';
+    });
+  }
 
-    final resolvedUsername = username.isNotEmpty
-        ? username
-        : chosen.email.split('@').first;
-    widget.viewModel.signIn(
-      resolvedUsername,
-      email: chosen.email,
-      displayName: chosen.displayName,
-      provider: 'google',
+  Future<void> _editServerUrl() async {
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (_) => _AuthServerUrlDialog(
+        initialUrl: widget.viewModel.apiBaseUrl,
+      ),
     );
+    if (updated == null || updated.isEmpty || !mounted) return;
+    setState(() {
+      _busy = true;
+      _statusMessage = null;
+    });
+    final online = await widget.viewModel.setServerUrl(updated);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _statusMessage = online
+          ? null
+          : 'Could not reach ${widget.viewModel.apiBaseUrl}.';
+    });
   }
 
   @override
@@ -203,11 +246,13 @@ class _AuthScreenState extends State<AuthScreen> {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      firebaseReady
-                          ? 'Firebase Auth ready'
-                          : online
-                              ? 'Rust Axum online'
-                              : 'Offline mode · ready to sign in',
+                      firebaseReady && online
+                          ? 'Firebase + Live Relay online'
+                          : firebaseReady
+                              ? 'Firebase Auth ready'
+                              : online
+                                  ? 'Server online'
+                                  : 'Server offline · check URL below',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -388,8 +433,16 @@ class _AuthScreenState extends State<AuthScreen> {
                           padding: const EdgeInsets.only(bottom: 8),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(12),
-                            onTap: () =>
-                                widget.viewModel.signInWithRecent(account),
+                            onTap: () {
+                              _emailController.text = account.email.isNotEmpty
+                                  ? account.email
+                                  : account.username;
+                              _passwordController.clear();
+                              setState(() {
+                                _statusMessage =
+                                    'Enter password for ${account.displayName} to sign in.';
+                              });
+                            },
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
@@ -532,6 +585,23 @@ class _AuthScreenState extends State<AuthScreen> {
                       label: const Text('Log in by QR Code'),
                     ),
                   ],
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: _editServerUrl,
+                    icon: Icon(
+                      Icons.dns_outlined,
+                      size: 15,
+                      color: c.textSubtle,
+                    ),
+                    label: Text(
+                      'Server: ${widget.viewModel.apiBaseUrl}',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: c.textSubtle,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -597,6 +667,55 @@ class _ModeButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _AuthServerUrlDialog extends StatefulWidget {
+  const _AuthServerUrlDialog({required this.initialUrl});
+
+  final String initialUrl;
+
+  @override
+  State<_AuthServerUrlDialog> createState() => _AuthServerUrlDialogState();
+}
+
+class _AuthServerUrlDialogState extends State<_AuthServerUrlDialog> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initialUrl);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Server URL'),
+      content: TextField(
+        controller: _ctrl,
+        decoration: const InputDecoration(
+          hintText: 'http://192.168.1.10:8080',
+          helperText: 'Use your laptop LAN IP for Android over Wi-Fi',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _ctrl.text.trim()),
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }
