@@ -72,6 +72,111 @@ class _ChatListPanelState extends State<ChatListPanel> {
     widget.viewModel.setSearchQuery(value);
   }
 
+  Future<void> _openNewChatDialog() async {
+    final c = TonyColors.of(context);
+    final nameCtrl = TextEditingController();
+    final handleCtrl = TextEditingController();
+    var isGroup = false;
+
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'New Chat',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: InputDecoration(
+                      hintText: isGroup ? 'Group name' : 'Contact name',
+                      filled: true,
+                      fillColor: c.inputFill,
+                      isDense: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: handleCtrl,
+                    decoration: InputDecoration(
+                      hintText: 'username (optional)',
+                      prefixText: '@',
+                      filled: true,
+                      fillColor: c.inputFill,
+                      isDense: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text('Group chat'),
+                    value: isGroup,
+                    onChanged: (v) => setDialogState(() => isGroup = v),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: c.accent,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () {
+                          if (nameCtrl.text.trim().isEmpty) return;
+                          Navigator.pop(ctx, true);
+                        },
+                        child: const Text('Start'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (created == true && nameCtrl.text.trim().isNotEmpty && mounted) {
+      final thread = widget.viewModel.createNewChat(
+        title: nameCtrl.text.trim(),
+        handle: handleCtrl.text.trim(),
+        isGroup: isGroup,
+      );
+      widget.onChatSelected(thread);
+    }
+    nameCtrl.dispose();
+    handleCtrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final vm = widget.viewModel;
@@ -140,7 +245,7 @@ class _ChatListPanelState extends State<ChatListPanel> {
                   ),
                 )
               else
-                _NewChatButton(onTap: () => vm.setSection(AppSection.qrLink)),
+                _NewChatButton(onTap: _openNewChatDialog),
             ],
           ),
           const SizedBox(height: 12),
@@ -221,6 +326,9 @@ class _ChatListPanelState extends State<ChatListPanel> {
               ),
             ),
             const SizedBox(height: 6),
+          ],
+          if (vaultState == VaultState.locked) ...[
+            const SizedBox(height: 10),
             // Segmented rounded pill tab bar (All | Unread | Groups | Media)
             _SegmentedFilterPillBar(
               activeFolder: vm.activeFolder,
@@ -238,9 +346,33 @@ class _ChatListPanelState extends State<ChatListPanel> {
           Expanded(
             child: threads.isEmpty
                 ? Center(
-                    child: Text(
-                      'No chats found',
-                      style: TextStyle(color: c.textSubtle, fontSize: 13),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            size: 36,
+                            color: c.textSubtle.withValues(alpha: 0.6),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'No chats yet',
+                            style: TextStyle(
+                              color: c.textPrimary,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Tap New Chat to start a conversation',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: c.textSubtle, fontSize: 12.5),
+                          ),
+                        ],
+                      ),
                     ),
                   )
                 : ListView.separated(

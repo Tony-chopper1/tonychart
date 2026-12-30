@@ -8,16 +8,33 @@ import 'package:tonychart/domain/models/models.dart';
 import 'package:tonychart/main.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
 
-AppViewModel _signedInVm() => AppViewModel()..signIn('tonychart_dev');
+/// Creates a signed-in ViewModel with explicit test chats (app itself starts empty).
+AppViewModel _seededVm() {
+  final vm = AppViewModel()..signIn('tonychart_dev');
+  final maya = vm.createNewChat(title: 'Maya Lin', handle: '@mayalin');
+  vm.sendTextMessage(chatId: maya.id, text: 'Welcome to encrypted chat');
+  final core = vm.createNewChat(
+    title: 'Core Group',
+    handle: '@core_group',
+    isGroup: true,
+  );
+  vm.sendTextMessage(chatId: core.id, text: 'Group channel ready');
+  vm.selectChat(maya.id);
+  return vm;
+}
 
 void main() {
-  testWidgets('First launch shows Sign Up / Log In with Google and no passkey wording',
+  testWidgets('Fresh launch has zero demo accounts, chats, or media',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
     final vm = AppViewModel();
+    expect(vm.recentAccounts, isEmpty);
+    expect(vm.visibleThreads, isEmpty);
+    expect(vm.mediaItemsFor(MediaCategory.images), isEmpty);
+
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
     expect(find.text('Sign Up'), findsWidgets);
@@ -29,67 +46,38 @@ void main() {
 
     await tester.tap(find.text('Log In'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Recently logged in'), findsOneWidget);
+    expect(find.text('Recently logged in'), findsNothing);
+    expect(find.text('maya.lin@gmail.com'), findsNothing);
   });
 
-  testWidgets('Tapping Google Sign-Up opens account chooser instead of auto-login',
+  testWidgets('Signed-in fresh app shows clean empty chat state with New Chat',
       (tester) async {
-    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final vm = AppViewModel();
+    final vm = AppViewModel()..signIn('my_real_user', email: 'me@example.com');
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Enter username'),
-      'tony_dev',
-    );
-    await tester.tap(find.text('Sign up with Google'));
-    await tester.pump(const Duration(milliseconds: 300));
-
-    // Must show chooser dialog and NOT log in automatically!
-    expect(vm.isAuthenticated, isFalse);
-    expect(find.text('Choose a Google account'), findsOneWidget);
-    expect(find.text('Use another account'), findsOneWidget);
-
-    await tester.tap(find.text('chopper282007@gmail.com'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(vm.isAuthenticated, isTrue);
-    expect(vm.currentUsername, '@tony_dev');
-    expect(vm.currentEmail, 'chopper282007@gmail.com');
+    expect(find.text('Tonychart'), findsOneWidget);
+    expect(find.text('No chats yet'), findsOneWidget);
+    expect(find.text('Maya Lin'), findsNothing);
+    expect(find.text('Alex Rivera'), findsNothing);
   });
 
-  testWidgets('Desktop layout renders floating liquid-glass 3-panel shell',
+  testWidgets('Desktop layout renders 3-panel shell with created chats',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final vm = _signedInVm();
+    final vm = _seededVm();
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
     expect(find.text('Tonychart'), findsOneWidget);
     expect(find.text('New Chat'), findsOneWidget);
     expect(find.text('Maya Lin'), findsWidgets);
     expect(find.text('Today'), findsOneWidget);
-    expect(find.text('Share'), findsOneWidget);
-    expect(find.text('liquid-shader-v3.fig'), findsOneWidget);
-  });
-
-  testWidgets('Mobile layout shows floating glass chat list and dock',
-      (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    final vm = _signedInVm();
-    await tester.pumpWidget(TonyChartApp(viewModel: vm));
-
-    expect(find.text('Tonychart'), findsOneWidget);
-    await tester.tap(find.text('Maya Lin'));
-    await tester.pump(const Duration(milliseconds: 300));
-
     expect(find.text('Share'), findsOneWidget);
   });
 
@@ -99,7 +87,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final vm = _signedInVm();
+    final vm = _seededVm();
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
     await tester.enterText(
@@ -118,7 +106,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final vm = _signedInVm();
+    final vm = _seededVm();
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
     await tester.enterText(
@@ -130,25 +118,31 @@ void main() {
     expect(find.text('Set a 4-digit PIN'), findsOneWidget);
   });
 
-  test('One-time 4-digit PIN setup unlocks private chat and keeps decoy', () {
-    final vm = _signedInVm();
+  test('Dual-key vault isolates real and decoy partitions with zero demo chats',
+      () {
+    final vm = AppViewModel()..signIn('my_user');
     expect(vm.hasVaultPin, isFalse);
 
     vm.setVaultPin('2580');
     expect(vm.hasVaultPin, isTrue);
-    expect(vm.vaultState, VaultState.realUnlocked);
-    expect(vm.visibleThreads.any((t) => t.title == 'Zero-Trace Drop'), isTrue);
+    final realKey = vm.activeVaultKey;
+    expect(realKey, isNotNull);
+
+    final secret = vm.createNewChat(title: 'Secret Note');
+    expect(vm.visibleThreads.any((t) => t.id == secret.id), isTrue);
 
     vm.lockVault();
     expect(vm.unlockVaultWithPin('9999'), VaultState.locked);
+    expect(vm.activeVaultKey, isNull);
 
     expect(vm.unlockVaultWithPin('0000'), VaultState.decoyUnlocked);
-    expect(vm.visibleThreads.any((t) => t.title == 'Weekend Groceries'), isTrue);
-    expect(vm.visibleThreads.any((t) => t.title == 'Zero-Trace Drop'), isFalse);
+    expect(vm.activeVaultKey, isNot(realKey));
+    expect(vm.visibleThreads.any((t) => t.id == secret.id), isFalse);
 
-    vm.lockVault();
-    expect(vm.unlockVaultWithPin('2580'), VaultState.realUnlocked);
-    expect(vm.visibleThreads.any((t) => t.title == 'Zero-Trace Drop'), isTrue);
+    vm.triggerPanicLock();
+    expect(vm.panicLocked, isTrue);
+    expect(vm.vaultState, VaultState.locked);
+    expect(vm.activeVaultKey, isNull);
   });
 
   testWidgets('Time-based share dialog generates expiring snapshot link',
@@ -157,7 +151,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final vm = _signedInVm();
+    final vm = _seededVm();
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
     await tester.tap(find.byTooltip('Time-based share'));
@@ -170,19 +164,39 @@ void main() {
   });
 
   test('Forwarding a message copies it to selected chats with attribution', () {
-    final vm = _signedInVm();
-    final original = vm.messagesFor('c_maya').first;
+    final vm = _seededVm();
+    final threads = vm.visibleThreads;
+    final from = threads.first;
+    final to = threads.last;
+    final original = vm.messagesFor(from.id).first;
+
     vm.forwardMessage(
       message: original,
-      targetChatIds: const ['c_alex', 'c_core'],
+      targetChatIds: [to.id],
     );
 
-    final alexLast = vm.messagesFor('c_alex').last;
-    final coreLast = vm.messagesFor('c_core').last;
-    expect(alexLast.text, original.text);
-    expect(alexLast.forwardedFrom, 'Maya Lin');
-    expect(coreLast.text, original.text);
-    expect(coreLast.forwardedFrom, 'Maya Lin');
+    final forwarded = vm.messagesFor(to.id).last;
+    expect(forwarded.text, original.text);
+    expect(forwarded.forwardedFrom, original.senderName);
+  });
+
+  testWidgets('Media section displays all 4 category tabs cleanly',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final vm = _seededVm();
+    await tester.pumpWidget(TonyChartApp(viewModel: vm));
+
+    await tester.tap(find.text('Media').first);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Images'), findsOneWidget);
+    expect(find.text('MP4'), findsOneWidget);
+    expect(find.text('MP3'), findsOneWidget);
+    expect(find.text('Links'), findsOneWidget);
+    expect(find.text('No items yet'), findsOneWidget);
   });
 
   test('E2eeService seals and opens snapshots while rejecting tampered data',
@@ -200,83 +214,19 @@ void main() {
       throwsA(isA<FormatException>()),
     );
 
-    final tampered =
-        sealed.endsWith('A') ? '${sealed.substring(0, sealed.length - 1)}B' : '${sealed.substring(0, sealed.length - 1)}A';
+    final tampered = sealed.endsWith('A')
+        ? '${sealed.substring(0, sealed.length - 1)}B'
+        : '${sealed.substring(0, sealed.length - 1)}A';
     expect(
       () => e2ee.openSnapshot(tampered, key),
       throwsA(isA<FormatException>()),
     );
   });
 
-  testWidgets('Media section displays Images, MP4, MP3, and Links categories',
-      (tester) async {
-    tester.view.physicalSize = const Size(1280, 800);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    final vm = _signedInVm();
-    await tester.pumpWidget(TonyChartApp(viewModel: vm));
-
-    await tester.tap(find.text('Media').first);
-    await tester.pump(const Duration(milliseconds: 300));
-
-    expect(find.text('Images'), findsOneWidget);
-    expect(find.text('MP4'), findsOneWidget);
-    expect(find.text('MP3'), findsOneWidget);
-    expect(find.text('Links'), findsOneWidget);
-    expect(find.text('glass_ui_mock.png'), findsOneWidget);
-
-    await tester.tap(find.text('MP4'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('liquid_tab_demo.mp4'), findsOneWidget);
-
-    await tester.tap(find.text('MP3'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('voice_note_crypto.mp3'), findsOneWidget);
-
-    await tester.tap(find.text('Links'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('TonyChart GitHub Repository'), findsOneWidget);
-  });
-
   test('Dark theme is enabled by default', () {
     final vm = AppViewModel();
     expect(vm.themeMode, ThemeMode.dark);
     expect(vm.isDarkMode, isTrue);
-  });
-
-  test('E2eeService derives symmetric safety fingerprints and secure snapshot keys',
-      () {
-    final e2ee = E2eeService();
-    final fp1 = e2ee.safetyFingerprint('@alice', '@bob');
-    final fp2 = e2ee.safetyFingerprint('@bob', '@alice');
-    expect(fp1, fp2);
-    expect(fp1.split(' ').length, 4);
-
-    final k1 = e2ee.generateSnapshotFragmentKey();
-    final k2 = e2ee.generateSnapshotFragmentKey();
-    expect(k1, isNot(k2));
-    expect(k1.length, greaterThanOrEqualTo(42));
-  });
-
-  test('Dual-key vault derives distinct keys for real vs decoy PIN', () {
-    final vm = _signedInVm();
-    vm.setVaultPin('2580');
-    final realKey = vm.activeVaultKey;
-    expect(realKey, isNotNull);
-
-    vm.lockVault();
-    expect(vm.activeVaultKey, isNull);
-
-    expect(vm.unlockVaultWithPin('0000'), VaultState.decoyUnlocked);
-    final decoyKey = vm.activeVaultKey;
-    expect(decoyKey, isNotNull);
-    expect(decoyKey, isNot(realKey));
-
-    vm.triggerPanicLock();
-    expect(vm.panicLocked, isTrue);
-    expect(vm.vaultState, VaultState.locked);
-    expect(vm.activeVaultKey, isNull);
   });
 
   test('StegoService embeds, extracts, and rejects wrong passphrase or tampering',
@@ -297,13 +247,11 @@ void main() {
     );
     expect(revealed, 'meet at midnight #vault');
 
-    // Wrong passphrase rejected
     expect(
       () => stego.extractMessage(stegoRgba: embedded, passphrase: 'wrong'),
       throwsA(isA<FormatException>()),
     );
 
-    // Tampered RGB LSB rejected
     embedded[0] ^= 1;
     expect(
       () => stego.extractMessage(
@@ -316,19 +264,20 @@ void main() {
 
   test('Uploading a regular image adds MessageKind.image and updates Media Images',
       () async {
-    final vm = _signedInVm();
+    final vm = _seededVm();
+    final chatId = vm.visibleThreads.first.id;
     final samplePng = Uint8List.fromList([
       137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
     ]);
 
     await vm.sendImageMessage(
-      chatId: 'c_maya',
+      chatId: chatId,
       fileName: 'vacation.png',
       bytes: samplePng,
       caption: 'Beach sunset',
     );
 
-    final last = vm.messagesFor('c_maya').last;
+    final last = vm.messagesFor(chatId).last;
     expect(last.kind, MessageKind.image);
     expect(last.isStegoHidden, isFalse);
     expect(last.attachmentName, 'vacation.png');

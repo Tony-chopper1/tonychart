@@ -27,19 +27,7 @@ class GoogleAccountPickerDialog extends StatefulWidget {
     BuildContext context, {
     List<GoogleAccountChoice>? accounts,
   }) {
-    final defaults = accounts ??
-        const [
-          GoogleAccountChoice(
-            displayName: 'Tony Chopper',
-            email: 'chopper282007@gmail.com',
-            avatarColor: Color(0xFF3E7CB1),
-          ),
-          GoogleAccountChoice(
-            displayName: 'Maya Lin',
-            email: 'maya.lin@gmail.com',
-            avatarColor: Color(0xFF26A69A),
-          ),
-        ];
+    final defaults = accounts ?? const <GoogleAccountChoice>[];
 
     return showDialog<GoogleAccountChoice>(
       context: context,
@@ -57,6 +45,12 @@ class _GoogleAccountPickerDialogState extends State<GoogleAccountPickerDialog> {
   final TextEditingController _nameController = TextEditingController();
   bool _useOther = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _useOther = widget.initialAccounts.isEmpty;
+  }
 
   @override
   void dispose() {
@@ -263,13 +257,14 @@ class _GoogleAccountPickerDialogState extends State<GoogleAccountPickerDialog> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    TextButton(
-                      onPressed: () => setState(() {
-                        _useOther = false;
-                        _error = null;
-                      }),
-                      child: const Text('Back'),
-                    ),
+                    if (widget.initialAccounts.isNotEmpty)
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _useOther = false;
+                          _error = null;
+                        }),
+                        child: const Text('Back'),
+                      ),
                     const SizedBox(width: 8),
                     FilledButton(
                       onPressed: _submitOther,
