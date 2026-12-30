@@ -129,12 +129,12 @@ Unlike conventional messengers, TonyChart **never requires a phone number**. Eve
 
 <table>
   <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/mobile_dark_media.jpg" width="230" alt="Mobile Media Library" /><br />
+    <td align="center" width="68%">
+      <img src="docs/screenshots/desktop_dark_media.jpg" alt="Desktop Media Library" /><br />
       <sub><b>Shared Media Hub</b> — Images, MP4, MP3, and auto-extracted Links with liquid pill tabs</sub>
     </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/privacy_blur_preview.jpg" width="230" alt="Privacy Blur Overlay" /><br />
+    <td align="center" width="32%">
+      <img src="docs/screenshots/privacy_blur_preview.jpg" width="200" alt="Privacy Blur Overlay" /><br />
       <sub><b>Auto Privacy Blur</b> — Shields chats during app-switch and screenshots</sub>
     </td>
   </tr>
