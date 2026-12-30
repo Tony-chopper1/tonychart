@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 /// Soft Telegram-style gradient avatar with crisp online indicator dot.
@@ -10,6 +12,7 @@ class UserAvatar extends StatelessWidget {
     this.isOnline = false,
     this.isGroup = false,
     this.onlineBorderColor,
+    this.imageBytes,
   });
 
   final String name;
@@ -18,6 +21,7 @@ class UserAvatar extends StatelessWidget {
   final bool isOnline;
   final bool isGroup;
   final Color? onlineBorderColor;
+  final Uint8List? imageBytes;
 
   String get _initials {
     final parts = name.trim().split(RegExp(r'\s+'));
@@ -50,21 +54,30 @@ class UserAvatar extends StatelessWidget {
               ),
             ),
             alignment: Alignment.center,
-            child: isGroup
-                ? Icon(
-                    Icons.group_rounded,
-                    color: Colors.white,
-                    size: radius * 1.0,
-                  )
-                : Text(
-                    _initials,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: radius * 0.72,
-                      letterSpacing: 0.2,
+            child: imageBytes != null
+                ? ClipOval(
+                    child: Image.memory(
+                      imageBytes!,
+                      width: radius * 2,
+                      height: radius * 2,
+                      fit: BoxFit.cover,
                     ),
-                  ),
+                  )
+                : isGroup
+                    ? Icon(
+                        Icons.group_rounded,
+                        color: Colors.white,
+                        size: radius * 1.0,
+                      )
+                    : Text(
+                        _initials,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: radius * 0.72,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
           ),
           if (isOnline && !isGroup)
             Positioned(

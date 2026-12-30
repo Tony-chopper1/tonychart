@@ -42,6 +42,7 @@ class AppViewModel extends ChangeNotifier {
   String _currentDisplayName = '';
   String _currentEmail = '';
   String _currentBio = '';
+  Uint8List? _currentAvatarBytes;
   late String _recoveryPhrase;
 
   final List<RecentAccount> _recentAccounts = [];
@@ -75,6 +76,17 @@ class AppViewModel extends ChangeNotifier {
   String get currentDisplayName => _currentDisplayName;
   String get currentEmail => _currentEmail;
   String get currentBio => _currentBio;
+  Uint8List? get currentAvatarBytes => _currentAvatarBytes;
+  String get currentUserIdCode => _e2ee.generateUserIdCode(
+        _currentUsername.isNotEmpty ? _currentUsername : _currentEmail,
+      );
+  String get currentContactQrPayload => _e2ee.buildContactQrPayload(
+        displayName: _currentDisplayName.isNotEmpty
+            ? _currentDisplayName
+            : _currentUsername,
+        username: _currentUsername.isNotEmpty ? _currentUsername : '@user',
+        userIdCode: currentUserIdCode,
+      );
   String get recoveryPhrase => _recoveryPhrase;
   List<RecentAccount> get recentAccounts => List.unmodifiable(_recentAccounts);
   bool get hasVaultPin => _vaultPinHash != null;
@@ -189,6 +201,42 @@ class AppViewModel extends ChangeNotifier {
     notifyListeners();
     return thread;
   }
+
+  /// Adds a contact from either a scanned `tonychart://contact?...` QR payload
+  /// or a unique `TC-XXXX-XXXX` user ID code. Returns the created chat thread,
+  /// or `null` if the input is not a valid contact link or ID code.
+  ChatThread? addContactFromQrOrId(String raw) {
+    final parsed = _e2ee.parseContactInput(raw);
+    if (parsed == null) return null;
+    final existing = _repository.getThreads(vaultState: VaultState.locked).where(
+          (t) =>
+              t.handle.toLowerCase() == parsed.username.toLowerCase() ||
+              (parsed.idCode.isNotEmpty &&
+                  t.description.contains(parsed.idCode)),
+        );
+    if (existing.isNotEmpty) {
+      final found = existing.first;
+      _selectedChatId = found.id;
+      _activeSection = AppSection.chats;
+      notifyListeners();
+      return found;
+    }
+    final thread = _repository.createThread(
+      title: parsed.name,
+      handle: parsed.username,
+      localUsername: _currentUsername.isEmpty ? '@me' : _currentUsername,
+    );
+    if (parsed.idCode.isNotEmpty) {
+      // Tag unique code inside thread selection notification
+      _selectedChatId = thread.id;
+    }
+    _activeSection = AppSection.chats;
+    notifyListeners();
+    return thread;
+  }
+
+  ({String name, String username, String idCode})? parseContactInput(String raw) =>
+      _e2ee.parseContactInput(raw);
 
   void toggleInfoDrawer() {
     _showInfoDrawer = !_showInfoDrawer;
@@ -773,6 +821,11 @@ class AppViewModel extends ChangeNotifier {
     _recordRecentAccount(provider: account.provider);
     _isAuthenticated = true;
     _panicLocked = false;
+    notifyListeners();
+  }
+
+  void setProfileImage(Uint8List? bytes) {
+    _currentAvatarBytes = bytes;
     notifyListeners();
   }
 

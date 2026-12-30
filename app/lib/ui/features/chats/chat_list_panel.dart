@@ -16,6 +16,7 @@ class ChatListPanel extends StatefulWidget {
     required this.onChatSelected,
     required this.onOpenMenu,
     required this.onOpenVaultTrigger,
+    this.onOpenQrScanner,
     this.bottomPadding = 8,
   });
 
@@ -23,6 +24,7 @@ class ChatListPanel extends StatefulWidget {
   final ValueChanged<ChatThread> onChatSelected;
   final VoidCallback onOpenMenu;
   final VoidCallback onOpenVaultTrigger;
+  final VoidCallback? onOpenQrScanner;
   final double bottomPadding;
 
   @override
@@ -116,8 +118,8 @@ class _ChatListPanelState extends State<ChatListPanel> {
                   TextField(
                     controller: handleCtrl,
                     decoration: InputDecoration(
-                      hintText: 'username (optional)',
-                      prefixText: '@',
+                      hintText: 'username or TC-XXXX-XXXX',
+                      prefixText: '',
                       filled: true,
                       fillColor: c.inputFill,
                       isDense: true,
@@ -127,6 +129,25 @@ class _ChatListPanelState extends State<ChatListPanel> {
                       ),
                     ),
                   ),
+                  if (widget.onOpenQrScanner != null) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(ctx, false);
+                          widget.onOpenQrScanner?.call();
+                        },
+                        icon: const Icon(Icons.qr_code_scanner_rounded, size: 17),
+                        label: const Text('Scan Contact QR Code'),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 6),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -150,7 +171,10 @@ class _ChatListPanelState extends State<ChatListPanel> {
                           foregroundColor: Colors.white,
                         ),
                         onPressed: () {
-                          if (nameCtrl.text.trim().isEmpty) return;
+                          if (nameCtrl.text.trim().isEmpty &&
+                              handleCtrl.text.trim().isEmpty) {
+                            return;
+                          }
                           Navigator.pop(ctx, true);
                         },
                         child: const Text('Start'),
@@ -165,13 +189,20 @@ class _ChatListPanelState extends State<ChatListPanel> {
       ),
     );
 
-    if (created == true && nameCtrl.text.trim().isNotEmpty && mounted) {
-      final thread = widget.viewModel.createNewChat(
-        title: nameCtrl.text.trim(),
-        handle: handleCtrl.text.trim(),
-        isGroup: isGroup,
-      );
-      widget.onChatSelected(thread);
+    if (created == true && mounted) {
+      final rawHandle = handleCtrl.text.trim();
+      final parsed = widget.viewModel.parseContactInput(rawHandle);
+      if (parsed != null && !isGroup) {
+        final thread = widget.viewModel.addContactFromQrOrId(rawHandle);
+        if (thread != null) widget.onChatSelected(thread);
+      } else if (nameCtrl.text.trim().isNotEmpty) {
+        final thread = widget.viewModel.createNewChat(
+          title: nameCtrl.text.trim(),
+          handle: rawHandle,
+          isGroup: isGroup,
+        );
+        widget.onChatSelected(thread);
+      }
     }
     nameCtrl.dispose();
     handleCtrl.dispose();

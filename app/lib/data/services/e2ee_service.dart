@@ -148,6 +148,69 @@ class E2eeService {
     return base64UrlEncode(digest).replaceAll('=', '');
   }
 
+  /// Derives a permanent unique ID code (e.g. `TC-4A9F-C21D`) for any username.
+  String generateUserIdCode(String username) {
+    final normalized = username.trim().toLowerCase().replaceFirst(RegExp(r'^@'), '');
+    final seed = normalized.isEmpty ? 'guest' : normalized;
+    final hex = sha256
+        .convert(utf8.encode('tonychart-uid-v1::$seed'))
+        .toString()
+        .toUpperCase();
+    return 'TC-${hex.substring(0, 4)}-${hex.substring(4, 8)}';
+  }
+
+  /// Builds a scannable contact QR payload carrying name, username, and unique ID.
+  String buildContactQrPayload({
+    required String displayName,
+    required String username,
+    required String userIdCode,
+  }) {
+    final uri = Uri(
+      scheme: 'tonychart',
+      host: 'contact',
+      queryParameters: {
+        'name': displayName.trim().isEmpty ? username : displayName.trim(),
+        'username': username.trim(),
+        'id': userIdCode.trim().toUpperCase(),
+      },
+    );
+    return uri.toString();
+  }
+
+  /// Parses a scanned `tonychart://contact?...` URI or bare `TC-XXXX-XXXX` ID code.
+  ({String name, String username, String idCode})? parseContactInput(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+
+    if (trimmed.toLowerCase().startsWith('tonychart://contact')) {
+      final uri = Uri.tryParse(trimmed);
+      if (uri == null) return null;
+      final id = (uri.queryParameters['id'] ?? '').trim().toUpperCase();
+      final username = (uri.queryParameters['username'] ?? '').trim();
+      final name = (uri.queryParameters['name'] ?? '').trim();
+      if (name.isEmpty && username.isEmpty && id.isEmpty) return null;
+      final resolvedUser = username.isNotEmpty
+          ? (username.startsWith('@') ? username : '@$username')
+          : '@${id.toLowerCase().replaceAll('-', '_')}';
+      final resolvedName = name.isNotEmpty
+          ? name
+          : resolvedUser.replaceFirst(RegExp(r'^@'), '');
+      return (name: resolvedName, username: resolvedUser, idCode: id);
+    }
+
+    // Bare unique ID code: TC-XXXX-XXXX
+    final upper = trimmed.toUpperCase();
+    final idRe = RegExp(r'^TC-[0-9A-F]{4}-[0-9A-F]{4}$');
+    if (idRe.hasMatch(upper)) {
+      return (
+        name: upper,
+        username: '@${upper.toLowerCase().replaceAll('-', '_')}',
+        idCode: upper,
+      );
+    }
+    return null;
+  }
+
   /// Constant-time string equality check for PIN hash comparisons.
   bool constantTimeEquals(String a, String b) {
     final ab = utf8.encode(a);

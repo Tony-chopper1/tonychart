@@ -31,6 +31,15 @@ class _TonyChartAppShellState extends State<TonyChartAppShell>
     with WidgetsBindingObserver {
   bool _mobileChatOpen = false;
   bool _backgroundBlurred = false;
+  int _qrInitialTab = 1; // 0 = Scanner, 1 = My QR, 2 = Share Contact
+
+  void _openQrTab(AppViewModel vm, int tab) {
+    setState(() {
+      _qrInitialTab = tab;
+      _mobileChatOpen = false;
+    });
+    vm.setSection(AppSection.qrLink);
+  }
 
   @override
   void initState() {
@@ -115,35 +124,55 @@ class _TonyChartAppShellState extends State<TonyChartAppShell>
           children: [
             shell,
             Positioned.fill(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: ColoredBox(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  child: Center(
-                    child: GlassPanel(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.blur_on_rounded,
-                            size: 40,
-                            color: TonyColors.of(context).accent,
-                          ),
-                          const SizedBox(height: 10),
-                          const Text(
-                            'Privacy Blur Active',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
+              child: Material(
+                type: MaterialType.transparency,
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  child: ColoredBox(
+                    color: Colors.black.withValues(alpha: 0.28),
+                    child: Center(
+                      child: GlassPanel(
+                        radius: 22,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 28,
+                          vertical: 22,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.lock_outline_rounded,
+                              size: 32,
+                              color: TonyColors.of(context).textPrimary,
                             ),
-                          ),
-                          const SizedBox(height: 12),
-                          FilledButton(
-                            onPressed: () => vm.setPrivacyBlur(false),
-                            child: const Text('Resume'),
-                          ),
-                        ],
+                            const SizedBox(height: 10),
+                            Text(
+                              'Privacy Blur',
+                              style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w600,
+                                decoration: TextDecoration.none,
+                                color: TonyColors.of(context).textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor:
+                                    TonyColors.of(context).selectedStart,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              onPressed: () {
+                                setState(() => _backgroundBlurred = false);
+                                vm.setPrivacyBlur(false);
+                              },
+                              child: const Text('Resume'),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -185,6 +214,7 @@ class _TonyChartAppShellState extends State<TonyChartAppShell>
                   viewModel: vm,
                   onOpenMenu: () => vm.setSection(AppSection.settings),
                   onOpenVaultTrigger: () => vm.setSection(AppSection.vault),
+                  onOpenQrScanner: () => _openQrTab(vm, 0),
                   onChatSelected: (thread) {
                     vm.setSection(AppSection.chats);
                     vm.selectChat(thread.id);
@@ -213,7 +243,12 @@ class _TonyChartAppShellState extends State<TonyChartAppShell>
                     ),
                   AppSection.qrLink => QrLinkScreen(
                       viewModel: vm,
+                      initialTab: _qrInitialTab,
                       onBack: () => vm.setSection(AppSection.chats),
+                      onContactAdded: (thread) {
+                        vm.selectChat(thread.id);
+                        vm.setSection(AppSection.chats);
+                      },
                     ),
                   AppSection.vault => VaultScreen(
                       viewModel: vm,
@@ -251,58 +286,59 @@ class _TonyChartAppShellState extends State<TonyChartAppShell>
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
+          // Full-fit edge-to-edge screen inside SafeArea (no outer padding/clipping!)
           Positioned.fill(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-              child: GlassPanel(
-                radius: 24,
-                child: switch ((vm.activeSection, _mobileChatOpen)) {
-                  (AppSection.media, _) => MediaScreen(
-                      viewModel: vm,
-                      onBack: () => vm.setSection(AppSection.chats),
-                    ),
-                  (AppSection.qrLink, _) => QrLinkScreen(
-                      viewModel: vm,
-                      onBack: () => vm.setSection(AppSection.chats),
-                    ),
-                  (AppSection.vault, _) => VaultScreen(
-                      viewModel: vm,
-                      onBack: () => vm.setSection(AppSection.chats),
-                    ),
-                  (AppSection.settings, _) => SettingsScreen(
-                      viewModel: vm,
-                      onBack: () => vm.setSection(AppSection.chats),
-                    ),
-                  (AppSection.chats, true) when vm.selectedThread != null =>
-                    ConversationView(
-                      thread: vm.selectedThread!,
-                      viewModel: vm,
-                      onBack: () => setState(() => _mobileChatOpen = false),
-                      onOpenShare: () =>
-                          _openShare(context, vm.selectedThread!),
-                    ),
-                  _ => ChatListPanel(
-                      viewModel: vm,
-                      bottomPadding: 94,
-                      onOpenMenu: () => vm.setSection(AppSection.settings),
-                      onOpenVaultTrigger: () => vm.setSection(AppSection.vault),
-                      onChatSelected: (thread) {
-                        vm.selectChat(thread.id);
-                        setState(() => _mobileChatOpen = true);
-                      },
-                    ),
-                },
-              ),
-            ),
+            child: switch ((vm.activeSection, _mobileChatOpen)) {
+              (AppSection.media, _) => MediaScreen(
+                  viewModel: vm,
+                  onBack: () => vm.setSection(AppSection.chats),
+                ),
+              (AppSection.qrLink, _) => QrLinkScreen(
+                  viewModel: vm,
+                  initialTab: _qrInitialTab,
+                  onBack: () => vm.setSection(AppSection.chats),
+                  onContactAdded: (thread) {
+                    vm.selectChat(thread.id);
+                    setState(() => _mobileChatOpen = true);
+                    vm.setSection(AppSection.chats);
+                  },
+                ),
+              (AppSection.vault, _) => VaultScreen(
+                  viewModel: vm,
+                  onBack: () => vm.setSection(AppSection.chats),
+                ),
+              (AppSection.settings, _) => SettingsScreen(
+                  viewModel: vm,
+                  onBack: () => vm.setSection(AppSection.chats),
+                ),
+              (AppSection.chats, true) when vm.selectedThread != null =>
+                ConversationView(
+                  thread: vm.selectedThread!,
+                  viewModel: vm,
+                  onBack: () => setState(() => _mobileChatOpen = false),
+                  onOpenShare: () =>
+                      _openShare(context, vm.selectedThread!),
+                ),
+              _ => ChatListPanel(
+                  viewModel: vm,
+                  bottomPadding: 92,
+                  onOpenMenu: () => vm.setSection(AppSection.settings),
+                  onOpenVaultTrigger: () => vm.setSection(AppSection.vault),
+                  onOpenQrScanner: () => _openQrTab(vm, 0),
+                  onChatSelected: (thread) {
+                    vm.selectChat(thread.id);
+                    setState(() => _mobileChatOpen = true);
+                  },
+                ),
+            },
           ),
 
           // Floating iOS 26 / Telegram-style Liquid Glass bottom capsule
-          // Chats scroll underneath it so blur refraction shines right through!
           if (!hideBar)
             Positioned(
-              left: 20,
-              right: 20,
-              bottom: 18,
+              left: 16,
+              right: 16,
+              bottom: 12,
               child: _MobileLiquidCapsuleBar(
                 viewModel: vm,
                 onSelect: (section) {
@@ -549,6 +585,7 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
                   activeColor: activeBlue,
                   selected: idx == 3,
                   compact: true,
+                  imageBytes: viewModel.currentAvatarBytes,
                   onTap: () => onSelect(AppSection.settings),
                 ),
               ),
@@ -789,6 +826,7 @@ class _CapsuleAvatarItem extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.compact = false,
+    this.imageBytes,
   });
 
   final String username;
@@ -797,6 +835,7 @@ class _CapsuleAvatarItem extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final bool compact;
+  final Uint8List? imageBytes;
 
   @override
   Widget build(BuildContext context) {
@@ -824,6 +863,7 @@ class _CapsuleAvatarItem extends StatelessWidget {
               name: username,
               color: selected ? activeColor : AppPalette.slate,
               radius: compact ? 13 : 16,
+              imageBytes: imageBytes,
             ),
             const SizedBox(height: 3),
             Text(
