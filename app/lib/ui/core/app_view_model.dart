@@ -7,6 +7,8 @@ import 'package:tonychart/data/repositories/chat_repository.dart';
 import 'package:tonychart/data/services/api_client.dart';
 import 'package:tonychart/data/services/e2ee_service.dart';
 import 'package:tonychart/data/services/firebase_auth_service.dart';
+import 'package:tonychart/data/services/firebase_rest_auth_service.dart';
+import 'package:tonychart/data/services/firestore_chat_service.dart';
 import 'package:tonychart/data/services/session_storage.dart';
 import 'package:tonychart/domain/models/models.dart';
 
@@ -19,12 +21,17 @@ class AppViewModel extends ChangeNotifier {
     TonyChartApiClient? apiClient,
     E2eeService? e2eeService,
     FirebaseAuthService? firebaseAuthService,
+    FirebaseRestAuthService? restAuthService,
+    FirestoreChatService? firestoreService,
     SessionStorage? sessionStorage,
   })  : _repository = repository ?? ChatRepository(),
         _api = apiClient ?? TonyChartApiClient(),
         _e2ee = e2eeService ?? E2eeService(),
         _firebaseAuth = firebaseAuthService ?? FirebaseAuthService(),
+        _restAuth = restAuthService ?? FirebaseRestAuthService(),
         _storage = sessionStorage ?? SessionStorage() {
+    _firestore =
+        firestoreService ?? FirestoreChatService(restAuth: _restAuth);
     _recoveryPhrase = _repository.generateMockRecoveryKey();
     _selectedChatId = null;
   }
@@ -33,8 +40,13 @@ class AppViewModel extends ChangeNotifier {
   final TonyChartApiClient _api;
   final E2eeService _e2ee;
   final FirebaseAuthService _firebaseAuth;
+  final FirebaseRestAuthService _restAuth;
+  late final FirestoreChatService _firestore;
   final SessionStorage _storage;
   StreamSubscription<Map<String, dynamic>>? _wsSub;
+  StreamSubscription<List<Map<String, dynamic>>>? _fsRoomsSub;
+  final Map<String, StreamSubscription<List<Map<String, dynamic>>>> _fsMsgSubs =
+      {};
   Timer? _wsReconnectTimer;
   bool _disposed = false;
   final List<Timer> _scheduledTimers = [];
@@ -46,6 +58,7 @@ class AppViewModel extends ChangeNotifier {
   List<LinkedDevice>? _liveDevices;
   String? _authError;
   String? _lastDeliveryError;
+  String _currentUid = '';
   String _currentUsername = '';
   String _currentDisplayName = '';
   String _currentEmail = '';
@@ -78,7 +91,9 @@ class AppViewModel extends ChangeNotifier {
   bool get serverOnline => _serverOnline;
   bool get wsConnected => _wsConnected;
   bool get isFirebaseReady => _firebaseAuth.isReady;
-  bool get hasLiveSession => _api.hasToken;
+  bool get isFirestoreConnected => _firestore.isEnabled && _currentUid.isNotEmpty;
+  bool get hasLiveSession => _api.hasToken || isFirestoreConnected;
+  String get currentUid => _currentUid;
   String? get authError => _authError;
   String? get lastDeliveryError => _lastDeliveryError;
   String get apiBaseUrl => _api.baseUrl;
@@ -222,9 +237,24 @@ class AppViewModel extends ChangeNotifier {
 
     final savedToken = data['auth_token'] as String?;
     final wasAuthenticated = (data['is_authenticated'] as bool?) ?? false;
+    final savedUid = (data['current_uid'] as String?) ?? '';
+    final savedRestSession = RestFirebaseSession.fromJson(
+      data['rest_firebase_session'] as Map<String, dynamic>?,
+    );
+    if (savedRestSession != null) {
+      _restAuth.restoreSession(savedRestSession);
+    }
     final fbUser = _firebaseAuth.currentUser;
+    if (fbUser != null) {
+      _currentUid = fbUser.uid;
+    } else if (savedRestSession != null) {
+      _currentUid = savedRestSession.uid;
+    } else if (savedUid.isNotEmpty) {
+      _currentUid = savedUid;
+    }
 
-    if (wasAuthenticated && (_currentUsername.isNotEmpty || fbUser != null)) {
+    if (wasAuthenticated &&
+        (_currentUsername.isNotEmpty || fbUser != null || savedRestSession != null)) {
       _isAuthenticated = true;
       if (savedToken != null && savedToken.isNotEmpty) {
         _api.setToken(savedToken);
@@ -251,10 +281,130 @@ class AppViewModel extends ChangeNotifier {
     notifyListeners();
 
     if (_isAuthenticated) {
+      if (_currentUid.isNotEmpty &&
+          (fbUser != null || savedRestSession != null)) {
+        _enableFirestoreAndSync();
+      }
       unawaited(_bootstrapLiveConnection(fbUser: fbUser));
     } else {
       unawaited(checkServerHealth());
     }
+  }
+
+  void _enableFirestoreAndSync() {
+    if (_currentUid.isEmpty) return;
+    _firestore.setEnabled(true);
+    _wsConnected = true;
+    unawaited(_syncUserProfileToFirestore());
+    _startFirestoreSync();
+    notifyListeners();
+  }
+
+  Future<void> _syncUserProfileToFirestore() async {
+    if (!_firestore.isEnabled || _currentUid.isEmpty) return;
+    final norm = ChatRepository.normalizeHandle(_currentUsername);
+    if (norm.isEmpty) return;
+    try {
+      await _firestore.upsertUserProfile(
+        uid: _currentUid,
+        handleNorm: norm,
+        username: _currentUsername,
+        displayName: _currentDisplayName.isNotEmpty
+            ? _currentDisplayName
+            : _currentUsername.replaceFirst(RegExp(r'^@'), ''),
+        email: _currentEmail,
+        userIdCode: currentUserIdCode,
+        bio: _currentBio,
+      );
+    } catch (_) {}
+  }
+
+  void _startFirestoreSync() {
+    _fsRoomsSub?.cancel();
+    for (final sub in _fsMsgSubs.values) {
+      sub.cancel();
+    }
+    _fsMsgSubs.clear();
+    if (!_firestore.isEnabled || _currentUid.isEmpty || _disposed) return;
+
+    _fsRoomsSub = _firestore.watchUserRooms(_currentUid).listen(
+      (rooms) {
+        var changed = false;
+        final myNorm = ChatRepository.normalizeHandle(_currentUsername);
+        for (final room in rooms) {
+          final roomId = (room['id'] as String?) ?? '';
+          if (roomId.isEmpty) continue;
+          final isGroup = (room['isGroup'] as bool?) ?? !roomId.startsWith('dm:');
+          final participants =
+              (room['participants'] as List?)?.cast<String>() ?? const [];
+          String title = (room['title'] as String?) ?? roomId;
+          String handle = '@$roomId';
+          if (!isGroup && roomId.startsWith('dm:')) {
+            final peer = participants.firstWhere(
+              (p) => p != myNorm,
+              orElse: () => roomId.split(':').last,
+            );
+            handle = '@$peer';
+            if (_repository.findThreadByHandle(peer) == null) {
+              title = peer;
+            }
+          }
+          final existing = isGroup
+              ? _repository.getThreadById(roomId)
+              : (_repository.getThreadById(roomId) ??
+                  _repository.findThreadByHandle(handle));
+          if (existing == null) {
+            _repository.upsertIncomingThread(
+              id: roomId,
+              title: title,
+              handle: handle,
+              localUsername: _currentUsername,
+              isGroup: isGroup,
+            );
+            changed = true;
+          }
+          _watchFirestoreRoom(roomId);
+        }
+        if (changed) {
+          _persistChats();
+          notifyListeners();
+        }
+      },
+      onError: (_) {},
+    );
+
+    // Also watch any locally known chats immediately
+    for (final t in _repository.getThreads(vaultState: VaultState.locked)) {
+      _watchFirestoreRoom(_repository.roomIdForThread(t, _currentUsername));
+    }
+  }
+
+  void _watchFirestoreRoom(String roomId) {
+    if (_fsMsgSubs.containsKey(roomId) || !_firestore.isEnabled || _disposed) {
+      return;
+    }
+    _fsMsgSubs[roomId] = _firestore.watchRoomMessages(roomId).listen(
+      (rows) {
+        var changed = false;
+        for (final row in rows) {
+          final mapped = <String, dynamic>{
+            'id': row['id'],
+            'chat_id': row['roomId'] ?? roomId,
+            'sender_username': row['senderUsername'] ?? '@user',
+            'ciphertext': row['ciphertext'] ?? '',
+            'kind': row['kind'] ?? 'text',
+            'is_silent': row['isSilent'] ?? false,
+            'created_at': row['createdAt'] ?? DateTime.now().toIso8601String(),
+          };
+          if (_ingestServerMessage(mapped)) changed = true;
+        }
+        if (changed) {
+          _persistChats();
+          notifyListeners();
+        }
+      },
+      onError: (_) {},
+    );
   }
 
   Future<void> _bootstrapLiveConnection({FirebaseAuthResult? fbUser}) async {
@@ -297,6 +447,8 @@ class AppViewModel extends ChangeNotifier {
         isDarkMode: isDarkMode,
         recentAccounts: _recentAccounts.map((a) => a.toJson()).toList(),
         selectedChatId: _selectedChatId,
+        currentUid: _currentUid,
+        restFirebaseSession: _restAuth.session?.toJson(),
       ),
     );
   }
@@ -370,7 +522,9 @@ class AppViewModel extends ChangeNotifier {
     _replyPreview = null;
     if (chatId != null) {
       _repository.markAsRead(chatId);
-      if (_api.hasToken) {
+      if (_firestore.isEnabled) {
+        _watchFirestoreRoom(_roomIdForChat(chatId));
+      } else if (_api.hasToken) {
         unawaited(syncChatMessages(chatId));
       }
     }
@@ -395,7 +549,9 @@ class AppViewModel extends ChangeNotifier {
     _activeSection = AppSection.chats;
     _persistChats();
     _persistSession();
-    if (_api.hasToken) {
+    if (_firestore.isEnabled) {
+      _watchFirestoreRoom(_repository.roomIdForThread(thread, _currentUsername));
+    } else if (_api.hasToken) {
       unawaited(syncChatMessages(thread.id));
     }
     notifyListeners();
@@ -616,8 +772,9 @@ class AppViewModel extends ChangeNotifier {
     _persistChats();
     notifyListeners();
 
-    if (!_api.hasToken) {
-      _lastDeliveryError = 'Not connected to server — image saved locally only.';
+    if (!_firestore.isEnabled && !_api.hasToken) {
+      _lastDeliveryError =
+          'Sign in online to send images to other users — saved locally only.';
       notifyListeners();
       return _lastDeliveryError;
     }
@@ -625,11 +782,20 @@ class AppViewModel extends ChangeNotifier {
     try {
       final key = _repository.generateSnapshotKey();
       final sealed = _e2ee.sealSnapshot(base64Encode(bytes), key);
-      final res = await _api.uploadMedia(
-        contentType: _guessImageMime(fileName),
-        ciphertextB64: sealed,
-      );
-      final blobId = res['blob_id'] as String?;
+      String? blobId;
+      if (_firestore.isEnabled && _currentUid.isNotEmpty) {
+        blobId = await _firestore.uploadEncryptedMedia(
+          ownerUid: _currentUid,
+          contentType: _guessImageMime(fileName),
+          ciphertextB64: sealed,
+        );
+      } else {
+        final res = await _api.uploadMedia(
+          contentType: _guessImageMime(fileName),
+          ciphertextB64: sealed,
+        );
+        blobId = res['blob_id'] as String?;
+      }
       if (blobId == null || blobId.isEmpty) {
         _lastDeliveryError = 'Image upload returned no blob ID.';
         notifyListeners();
@@ -655,7 +821,7 @@ class AppViewModel extends ChangeNotifier {
       return null;
     } catch (e) {
       _lastDeliveryError =
-          e is ApiException ? e.message : 'Failed to send image to server';
+          e is ApiException ? e.message : 'Failed to send image: $e';
       notifyListeners();
       return _lastDeliveryError;
     }
@@ -674,8 +840,57 @@ class AppViewModel extends ChangeNotifier {
     String kind = 'text',
     bool isSilent = false,
   }) async {
-    if (!_api.hasToken) return;
+    final thread = _repository.getThreadById(localChatId);
     final roomId = _roomIdForChat(localChatId);
+
+    // Primary path: Cloud Firestore (works everywhere — Android + Linux, zero server!)
+    if (_firestore.isEnabled && _currentUid.isNotEmpty) {
+      try {
+        final myNorm = ChatRepository.normalizeHandle(_currentUsername);
+        final peerNorm = thread != null && !thread.isGroup
+            ? ChatRepository.normalizeHandle(thread.handle)
+            : '';
+        final participants = <String>[
+          if (myNorm.isNotEmpty) myNorm,
+          if (peerNorm.isNotEmpty && peerNorm != myNorm) peerNorm,
+        ];
+        final participantUids = <String>[_currentUid];
+        if (peerNorm.isNotEmpty && peerNorm != myNorm) {
+          final peerDoc = await _firestore
+              .lookupUserByHandle(peerNorm)
+              .catchError((_) => null);
+          final peerUid = peerDoc?['uid'] as String?;
+          if (peerUid != null && peerUid.isNotEmpty) {
+            participantUids.add(peerUid);
+          }
+        }
+        final msgId = await _firestore.sendMessage(
+          roomId: roomId,
+          senderUid: _currentUid,
+          senderUsername: _currentUsername,
+          senderHandleNorm: myNorm,
+          participants: participants,
+          participantUids: participantUids,
+          isGroup: thread?.isGroup ?? false,
+          roomTitle: thread?.title ?? roomId,
+          ciphertext: ciphertext,
+          kind: kind,
+          isSilent: isSilent,
+        );
+        _repository.replaceMessageId(localChatId, localMessageId, msgId);
+        _watchFirestoreRoom(roomId);
+        _persistChats();
+        _lastDeliveryError = null;
+        notifyListeners();
+        return;
+      } catch (e) {
+        _lastDeliveryError = 'Cloud send failed: $e';
+        notifyListeners();
+        if (!_api.hasToken) return;
+      }
+    }
+
+    if (!_api.hasToken) return;
     try {
       final res = await _api.sendMessageHttp(
         chatId: roomId,
@@ -894,8 +1109,14 @@ class AppViewModel extends ChangeNotifier {
     String? key,
   }) async {
     try {
-      final res = await _api.downloadMedia(blobId);
-      final ct = res['ciphertext_b64'] as String?;
+      String? ct;
+      if (_firestore.isEnabled) {
+        ct = await _firestore.downloadEncryptedMedia(blobId);
+      }
+      if ((ct == null || ct.isEmpty) && _api.hasToken) {
+        final res = await _api.downloadMedia(blobId);
+        ct = res['ciphertext_b64'] as String?;
+      }
       if (ct == null || ct.isEmpty) return;
       final Uint8List bytes;
       if (key != null && key.isNotEmpty) {
@@ -1001,94 +1222,48 @@ class AppViewModel extends ChangeNotifier {
       }
     }
 
-    // 2. Fetch from Rust relay server by token OR short code
+    // 2. Fetch from Cloud Firestore first (works anywhere, zero server!),
+    //    then fall back to self-hosted Rust server if configured.
+    if (_firestore.isEnabled) {
+      try {
+        final res = await _firestore.fetchShare(lookup);
+        if (res != null) {
+          return _openFetchedShare(
+            token: (res['token'] as String?) ?? lookup,
+            shortCode: (res['shortCode'] as String?) ?? '',
+            modeStr: (res['mode'] as String?) ?? 'live_invite',
+            roomChatId: (res['roomId'] as String?) ?? 'temp_$lookup',
+            chatTitle: (res['chatTitle'] as String?) ?? '',
+            ciphertext: res['ciphertext'] as String?,
+            fragmentKey: fragmentKey ?? local?.fragmentKey,
+          );
+        }
+      } on FormatException catch (e) {
+        return (thread: null, error: e.message);
+      } catch (_) {}
+    }
+
     if (!_api.hasToken && !_serverOnline) {
       final online = await checkServerHealth();
       if (!online) {
         return (
           thread: null,
-          error: 'Code not found locally and server is offline.',
+          error: 'Code not found. Check the code/link or your internet connection.',
         );
       }
     }
 
     try {
       final res = await _api.getShare(lookup);
-      final token = (res['token'] as String?) ?? lookup;
-      final shortCode = (res['short_code'] as String?) ?? '';
-      final modeStr = (res['mode'] as String?) ?? 'live_invite';
-      final roomChatId = (res['chat_id'] as String?) ?? 'temp_$token';
-      final ciphertext = res['ciphertext'] as String?;
-
-      if (modeStr == 'read_only_snapshot') {
-        final keyToUse = fragmentKey ?? local?.fragmentKey;
-        final thread = _repository.upsertIncomingThread(
-          id: 'snap_$token',
-          title: shortCode.isNotEmpty ? 'Temp · $shortCode' : 'Temp Snapshot',
-          handle: '@snapshot',
-          localUsername: _currentUsername,
-          isGroup: true,
-        );
-        if (ciphertext != null && ciphertext.isNotEmpty && keyToUse != null) {
-          try {
-            final opened = _e2ee.openSnapshot(ciphertext, keyToUse);
-            final decoded = jsonDecode(opened) as Map<String, dynamic>;
-            final msgs = (decoded['messages'] as List<dynamic>? ?? const [])
-                .whereType<Map<String, dynamic>>();
-            for (final m in msgs) {
-              _repository.addIncomingMessageIfNew(
-                message: ChatMessage(
-                  id: 'snap_${token}_${m.hashCode}',
-                  chatId: thread.id,
-                  senderName: (m['sender'] as String?) ?? 'Member',
-                  isOutgoing: false,
-                  text: (m['text'] as String?) ?? '',
-                  timestamp: DateTime.tryParse((m['at'] as String?) ?? '') ??
-                      DateTime.now(),
-                ),
-                incrementUnread: false,
-              );
-            }
-          } catch (_) {
-            // Link opened without valid #key fragment
-            _repository.addIncomingMessageIfNew(
-              message: ChatMessage(
-                id: 'snap_locked_$token',
-                chatId: thread.id,
-                senderName: 'System',
-                isOutgoing: false,
-                text: 'Encrypted snapshot found — paste the full link including #key= to decrypt.',
-                timestamp: DateTime.now(),
-              ),
-              incrementUnread: false,
-            );
-          }
-        }
-        _selectedChatId = thread.id;
-        _activeSection = AppSection.chats;
-        _persistChats();
-        _persistSession();
-        notifyListeners();
-        return (thread: thread, error: null);
-      }
-
-      // Live Temp Invite: join the shared room & sync messages instantly!
-      final thread = _repository.upsertIncomingThread(
-        id: roomChatId,
-        title: shortCode.isNotEmpty ? 'Temp · $shortCode' : 'Temp Chat',
-        handle: '@temp_${token.substring(0, token.length.clamp(0, 6))}',
-        localUsername: _currentUsername,
-        isGroup: true,
+      return _openFetchedShare(
+        token: (res['token'] as String?) ?? lookup,
+        shortCode: (res['short_code'] as String?) ?? '',
+        modeStr: (res['mode'] as String?) ?? 'live_invite',
+        roomChatId: (res['chat_id'] as String?) ?? 'temp_$lookup',
+        chatTitle: '',
+        ciphertext: res['ciphertext'] as String?,
+        fragmentKey: fragmentKey ?? local?.fragmentKey,
       );
-      _selectedChatId = thread.id;
-      _activeSection = AppSection.chats;
-      _persistChats();
-      _persistSession();
-      if (_api.hasToken) {
-        unawaited(syncChatMessages(thread.id));
-      }
-      notifyListeners();
-      return (thread: thread, error: null);
     } catch (e) {
       return (
         thread: null,
@@ -1097,6 +1272,90 @@ class AppViewModel extends ChangeNotifier {
             : 'Invalid, expired, or unreachable temp chat code.',
       );
     }
+  }
+
+  ({ChatThread? thread, String? error}) _openFetchedShare({
+    required String token,
+    required String shortCode,
+    required String modeStr,
+    required String roomChatId,
+    required String chatTitle,
+    String? ciphertext,
+    String? fragmentKey,
+  }) {
+    if (modeStr == 'read_only_snapshot') {
+      final thread = _repository.upsertIncomingThread(
+        id: 'snap_$token',
+        title: chatTitle.isNotEmpty
+            ? 'Temp · $chatTitle'
+            : (shortCode.isNotEmpty ? 'Temp · $shortCode' : 'Temp Snapshot'),
+        handle: '@snapshot',
+        localUsername: _currentUsername,
+        isGroup: true,
+      );
+      if (ciphertext != null && ciphertext.isNotEmpty && fragmentKey != null) {
+        try {
+          final opened = _e2ee.openSnapshot(ciphertext, fragmentKey);
+          final decoded = jsonDecode(opened) as Map<String, dynamic>;
+          final msgs = (decoded['messages'] as List<dynamic>? ?? const [])
+              .whereType<Map<String, dynamic>>();
+          for (final m in msgs) {
+            _repository.addIncomingMessageIfNew(
+              message: ChatMessage(
+                id: 'snap_${token}_${m.hashCode}',
+                chatId: thread.id,
+                senderName: (m['sender'] as String?) ?? 'Member',
+                isOutgoing: false,
+                text: (m['text'] as String?) ?? '',
+                timestamp: DateTime.tryParse((m['at'] as String?) ?? '') ??
+                    DateTime.now(),
+              ),
+              incrementUnread: false,
+            );
+          }
+        } catch (_) {
+          _repository.addIncomingMessageIfNew(
+            message: ChatMessage(
+              id: 'snap_locked_$token',
+              chatId: thread.id,
+              senderName: 'System',
+              isOutgoing: false,
+              text:
+                  'Encrypted snapshot found — paste the full link including #key= to decrypt.',
+              timestamp: DateTime.now(),
+            ),
+            incrementUnread: false,
+          );
+        }
+      }
+      _selectedChatId = thread.id;
+      _activeSection = AppSection.chats;
+      _persistChats();
+      _persistSession();
+      notifyListeners();
+      return (thread: thread, error: null);
+    }
+
+    final thread = _repository.upsertIncomingThread(
+      id: roomChatId,
+      title: chatTitle.isNotEmpty
+          ? 'Temp · $chatTitle'
+          : (shortCode.isNotEmpty ? 'Temp · $shortCode' : 'Temp Chat'),
+      handle: '@temp_${token.substring(0, token.length.clamp(0, 6))}',
+      localUsername: _currentUsername,
+      isGroup: true,
+    );
+    _selectedChatId = thread.id;
+    _activeSection = AppSection.chats;
+    _persistChats();
+    _persistSession();
+    if (_firestore.isEnabled) {
+      _watchFirestoreRoom(thread.id);
+    } else if (_api.hasToken) {
+      unawaited(syncChatMessages(thread.id));
+    }
+    notifyListeners();
+    return (thread: thread, error: null);
   }
 
   /// Publishes a live invite or client-encrypted `#key=` snapshot to the Rust
@@ -1109,6 +1368,46 @@ class AppViewModel extends ChangeNotifier {
   }) async {
     if (mode == ShareMode.disappearingTimer) {
       setDisappearingTimer(chatId, ttl);
+    }
+    if (_firestore.isEnabled && _currentUid.isNotEmpty && mode != ShareMode.disappearingTimer) {
+      final token = _e2ee.generateShareToken();
+      final shortCode = _repository.generateShortShareCode();
+      final fragmentKey = mode == ShareMode.readOnlySnapshot
+          ? _repository.generateSnapshotKey()
+          : null;
+      final ciphertext = (mode == ShareMode.readOnlySnapshot && fragmentKey != null)
+          ? _repository.sealChatSnapshot(chatId, fragmentKey)
+          : null;
+      final modeStr = mode == ShareMode.liveInvite
+          ? 'live_invite'
+          : 'read_only_snapshot';
+      final expiresAt = DateTime.now().add(ttl);
+      final title = _repository.getThreadById(chatId)?.title ?? 'Temp Chat';
+      try {
+        await _firestore.createShare(
+          token: token,
+          shortCode: shortCode,
+          roomId: _roomIdForChat(chatId),
+          chatTitle: title,
+          creatorUid: _currentUid,
+          mode: modeStr,
+          expiresAt: expiresAt,
+          ciphertext: ciphertext,
+          maxUses: maxUses,
+        );
+      } catch (_) {}
+      final record = _repository.createShareLink(
+        chatId: chatId,
+        mode: mode,
+        ttl: ttl,
+        maxUses: maxUses,
+        serverToken: token,
+        shortCode: shortCode,
+        fragmentKey: fragmentKey,
+      );
+      _persistChats();
+      notifyListeners();
+      return record;
     }
     if (!_api.hasToken || mode == ShareMode.disappearingTimer) {
       return createShareLink(
@@ -1185,9 +1484,18 @@ class AppViewModel extends ChangeNotifier {
   }
 
   Future<void> revokeShareLink(String shareId) async {
+    final existing = _repository.findShareByCodeOrToken(shareId);
     _repository.revokeShareLink(shareId);
     _persistChats();
     notifyListeners();
+    if (_firestore.isEnabled && existing != null) {
+      try {
+        await _firestore.revokeShare(
+          token: existing.id,
+          shortCode: existing.shortCode,
+        );
+      } catch (_) {}
+    }
     if (_api.hasToken) {
       try {
         await _api.revokeShare(shareId);
@@ -1587,6 +1895,7 @@ class AppViewModel extends ChangeNotifier {
     }
     _currentBio = bio.trim();
     _persistSession();
+    unawaited(_syncUserProfileToFirestore());
     if (_api.hasToken) {
       unawaited(
         _api
@@ -1615,17 +1924,21 @@ class AppViewModel extends ChangeNotifier {
         password: password,
         displayName: username,
       );
+      _currentUid = result.uid;
       signIn(
         username,
         email: result.email,
         displayName: result.displayName,
         provider: result.provider,
       );
-      await _exchangeFirebaseForRelayToken(
-        uid: result.uid,
-        email: result.email,
-        username: username,
-        displayName: result.displayName,
+      _enableFirestoreAndSync();
+      unawaited(
+        _exchangeFirebaseForRelayToken(
+          uid: result.uid,
+          email: result.email,
+          username: username,
+          displayName: result.displayName,
+        ),
       );
       return true;
     } catch (e) {
@@ -1645,6 +1958,7 @@ class AppViewModel extends ChangeNotifier {
         email: email,
         password: password,
       );
+      _currentUid = result.uid;
       final handle = result.displayName.contains(' ')
           ? result.email.split('@').first
           : result.displayName;
@@ -1654,15 +1968,75 @@ class AppViewModel extends ChangeNotifier {
         displayName: result.displayName,
         provider: result.provider,
       );
-      await _exchangeFirebaseForRelayToken(
-        uid: result.uid,
-        email: result.email,
-        username: handle,
-        displayName: result.displayName,
+      _enableFirestoreAndSync();
+      unawaited(
+        _exchangeFirebaseForRelayToken(
+          uid: result.uid,
+          email: result.email,
+          username: handle,
+          displayName: result.displayName,
+        ),
       );
       return true;
     } catch (e) {
       _authError = e.toString().replaceFirst(RegExp(r'^\[.*?\]\s*'), '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> signUpWithFirebaseRest({
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    _authError = null;
+    try {
+      final session = await _restAuth.signUp(
+        email: email,
+        password: password,
+        displayName: username,
+      );
+      _currentUid = session.uid;
+      signIn(
+        username,
+        email: session.email,
+        displayName: username,
+        provider: 'email',
+      );
+      _enableFirestoreAndSync();
+      return true;
+    } catch (e) {
+      _authError = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> loginWithFirebaseRest({
+    required String email,
+    required String password,
+  }) async {
+    _authError = null;
+    try {
+      final session = await _restAuth.signIn(
+        email: email,
+        password: password,
+      );
+      _currentUid = session.uid;
+      final handle = session.displayName.contains(' ')
+          ? session.email.split('@').first
+          : session.displayName;
+      signIn(
+        handle,
+        email: session.email,
+        displayName: session.displayName,
+        provider: 'email',
+      );
+      _enableFirestoreAndSync();
+      return true;
+    } catch (e) {
+      _authError = e.toString();
       notifyListeners();
       return false;
     }
@@ -1673,6 +2047,7 @@ class AppViewModel extends ChangeNotifier {
     try {
       final result = await _firebaseAuth.signInWithGoogle();
       if (result == null) return false;
+      _currentUid = result.uid;
       final handle =
           (usernameOverride != null && usernameOverride.trim().isNotEmpty)
               ? usernameOverride.trim()
@@ -1683,11 +2058,14 @@ class AppViewModel extends ChangeNotifier {
         displayName: result.displayName,
         provider: 'google',
       );
-      await _exchangeFirebaseForRelayToken(
-        uid: result.uid,
-        email: result.email,
-        username: handle,
-        displayName: result.displayName,
+      _enableFirestoreAndSync();
+      unawaited(
+        _exchangeFirebaseForRelayToken(
+          uid: result.uid,
+          email: result.email,
+          username: handle,
+          displayName: result.displayName,
+        ),
       );
       return true;
     } catch (e) {
@@ -1699,10 +2077,19 @@ class AppViewModel extends ChangeNotifier {
 
   void signOut() {
     unawaited(_firebaseAuth.signOut().catchError((_) {}));
+    _restAuth.clear();
+    _firestore.setEnabled(false);
+    _fsRoomsSub?.cancel();
+    _fsRoomsSub = null;
+    for (final sub in _fsMsgSubs.values) {
+      sub.cancel();
+    }
+    _fsMsgSubs.clear();
     _wsReconnectTimer?.cancel();
     _wsSub?.cancel();
     _wsSub = null;
     _wsConnected = false;
+    _currentUid = '';
     _api.disconnectWebSocket();
     _api.setToken(null);
     _liveDevices = null;
@@ -1730,12 +2117,19 @@ class AppViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _wsReconnectTimer?.cancel();
+    _fsRoomsSub?.cancel();
+    for (final sub in _fsMsgSubs.values) {
+      sub.cancel();
+    }
+    _fsMsgSubs.clear();
     for (final timer in _scheduledTimers) {
       timer.cancel();
     }
     _scheduledTimers.clear();
     _wsSub?.cancel();
     _api.dispose();
+    _firestore.dispose();
+    _restAuth.dispose();
     super.dispose();
   }
 }
