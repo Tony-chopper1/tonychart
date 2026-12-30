@@ -497,7 +497,10 @@ class _MessageBubbleState extends State<MessageBubble> {
                   Flexible(
                     child: Text(
                       msg.text,
-                      style: TextStyle(fontSize: 13.5, color: c.textPrimary),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: isOut ? Colors.white : c.textPrimary,
+                      ),
                     ),
                   ),
                 ],
