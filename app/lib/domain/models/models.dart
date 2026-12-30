@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -63,16 +64,20 @@ class ChatMessage {
   final String? mediaBlobId;
 
   ChatMessage copyWith({
+    String? id,
     Map<String, int>? reactions,
     MessageStatus? status,
     String? mediaBlobId,
+    Uint8List? imageBytes,
+    String? text,
+    String? attachmentMeta,
   }) {
     return ChatMessage(
-      id: id,
+      id: id ?? this.id,
       chatId: chatId,
       senderName: senderName,
       isOutgoing: isOutgoing,
-      text: text,
+      text: text ?? this.text,
       timestamp: timestamp,
       kind: kind,
       status: status ?? this.status,
@@ -85,10 +90,84 @@ class ChatMessage {
       disappearsAfter: disappearsAfter,
       reactions: reactions ?? this.reactions,
       attachmentName: attachmentName,
-      attachmentMeta: attachmentMeta,
+      attachmentMeta: attachmentMeta ?? this.attachmentMeta,
       forwardedFrom: forwardedFrom,
-      imageBytes: imageBytes,
+      imageBytes: imageBytes ?? this.imageBytes,
       mediaBlobId: mediaBlobId ?? this.mediaBlobId,
+    );
+  }
+
+  Map<String, dynamic> toJson({bool includeImageBytes = true}) => {
+        'id': id,
+        'chatId': chatId,
+        'senderName': senderName,
+        'isOutgoing': isOutgoing,
+        'text': text,
+        'timestamp': timestamp.toIso8601String(),
+        'kind': kind.name,
+        'status': status.name,
+        'isSilent': isSilent,
+        'scheduledFor': scheduledFor?.toIso8601String(),
+        'replyToPreview': replyToPreview,
+        'stickerEmoji': stickerEmoji,
+        'gifTag': gifTag,
+        'isStegoHidden': isStegoHidden,
+        'disappearsAfterMs': disappearsAfter?.inMilliseconds,
+        'reactions': reactions,
+        'attachmentName': attachmentName,
+        'attachmentMeta': attachmentMeta,
+        'forwardedFrom': forwardedFrom,
+        'mediaBlobId': mediaBlobId,
+        if (includeImageBytes &&
+            imageBytes != null &&
+            imageBytes!.length <= 512 * 1024)
+          'imageBytesB64': base64Encode(imageBytes!),
+      };
+
+  static ChatMessage fromJson(Map<String, dynamic> json) {
+    Uint8List? bytes;
+    final b64 = json['imageBytesB64'] as String?;
+    if (b64 != null && b64.isNotEmpty) {
+      try {
+        bytes = base64Decode(b64);
+      } catch (_) {}
+    }
+    final rawReactions = json['reactions'] as Map<String, dynamic>?;
+    return ChatMessage(
+      id: json['id'] as String,
+      chatId: json['chatId'] as String,
+      senderName: (json['senderName'] as String?) ?? 'User',
+      isOutgoing: (json['isOutgoing'] as bool?) ?? false,
+      text: (json['text'] as String?) ?? '',
+      timestamp: DateTime.tryParse((json['timestamp'] as String?) ?? '') ??
+          DateTime.now(),
+      kind: MessageKind.values.firstWhere(
+        (e) => e.name == json['kind'],
+        orElse: () => MessageKind.text,
+      ),
+      status: MessageStatus.values.firstWhere(
+        (e) => e.name == json['status'],
+        orElse: () => MessageStatus.sent,
+      ),
+      isSilent: (json['isSilent'] as bool?) ?? false,
+      scheduledFor: json['scheduledFor'] != null
+          ? DateTime.tryParse(json['scheduledFor'] as String)
+          : null,
+      replyToPreview: json['replyToPreview'] as String?,
+      stickerEmoji: json['stickerEmoji'] as String?,
+      gifTag: json['gifTag'] as String?,
+      isStegoHidden: (json['isStegoHidden'] as bool?) ?? false,
+      disappearsAfter: json['disappearsAfterMs'] != null
+          ? Duration(milliseconds: json['disappearsAfterMs'] as int)
+          : null,
+      reactions: rawReactions == null
+          ? const {}
+          : {for (final e in rawReactions.entries) e.key: (e.value as num).toInt()},
+      attachmentName: json['attachmentName'] as String?,
+      attachmentMeta: json['attachmentMeta'] as String?,
+      forwardedFrom: json['forwardedFrom'] as String?,
+      imageBytes: bytes,
+      mediaBlobId: json['mediaBlobId'] as String?,
     );
   }
 }
@@ -152,6 +231,42 @@ class ChatThread {
       description: description,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'handle': handle,
+        'avatarColor': avatarColor.toARGB32(),
+        'isOnline': isOnline,
+        'isPinned': isPinned,
+        'isGroup': isGroup,
+        'isHiddenVault': isHiddenVault,
+        'isDecoy': isDecoy,
+        'unreadCount': unreadCount,
+        'safetyFingerprint': safetyFingerprint,
+        'disappearingTimerMs': disappearingTimer?.inMilliseconds,
+        'memberCount': memberCount,
+        'description': description,
+      };
+
+  static ChatThread fromJson(Map<String, dynamic> json) => ChatThread(
+        id: json['id'] as String,
+        title: (json['title'] as String?) ?? 'Chat',
+        handle: (json['handle'] as String?) ?? '@user',
+        avatarColor: Color((json['avatarColor'] as int?) ?? 0xFF3E7CB1),
+        isOnline: (json['isOnline'] as bool?) ?? false,
+        isPinned: (json['isPinned'] as bool?) ?? false,
+        isGroup: (json['isGroup'] as bool?) ?? false,
+        isHiddenVault: (json['isHiddenVault'] as bool?) ?? false,
+        isDecoy: (json['isDecoy'] as bool?) ?? false,
+        unreadCount: (json['unreadCount'] as int?) ?? 0,
+        safetyFingerprint: (json['safetyFingerprint'] as String?) ?? '',
+        disappearingTimer: json['disappearingTimerMs'] != null
+            ? Duration(milliseconds: json['disappearingTimerMs'] as int)
+            : null,
+        memberCount: json['memberCount'] as int?,
+        description: (json['description'] as String?) ?? '',
+      );
 }
 
 @immutable
@@ -219,6 +334,50 @@ class MediaItem {
   final String? url;
   final String? duration;
   final Uint8List? imageBytes;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'chatId': chatId,
+        'chatTitle': chatTitle,
+        'senderName': senderName,
+        'category': category.name,
+        'title': title,
+        'meta': meta,
+        'timestamp': timestamp.toIso8601String(),
+        'accentColor': accentColor.toARGB32(),
+        'url': url,
+        'duration': duration,
+        if (imageBytes != null && imageBytes!.length <= 512 * 1024)
+          'imageBytesB64': base64Encode(imageBytes!),
+      };
+
+  static MediaItem fromJson(Map<String, dynamic> json) {
+    Uint8List? bytes;
+    final b64 = json['imageBytesB64'] as String?;
+    if (b64 != null && b64.isNotEmpty) {
+      try {
+        bytes = base64Decode(b64);
+      } catch (_) {}
+    }
+    return MediaItem(
+      id: json['id'] as String,
+      chatId: (json['chatId'] as String?) ?? '',
+      chatTitle: (json['chatTitle'] as String?) ?? 'Chat',
+      senderName: (json['senderName'] as String?) ?? 'User',
+      category: MediaCategory.values.firstWhere(
+        (e) => e.name == json['category'],
+        orElse: () => MediaCategory.images,
+      ),
+      title: (json['title'] as String?) ?? 'media',
+      meta: (json['meta'] as String?) ?? '',
+      timestamp: DateTime.tryParse((json['timestamp'] as String?) ?? '') ??
+          DateTime.now(),
+      accentColor: Color((json['accentColor'] as int?) ?? 0xFF3E7CB1),
+      url: json['url'] as String?,
+      duration: json['duration'] as String?,
+      imageBytes: bytes,
+    );
+  }
 }
 
 @immutable
@@ -236,4 +395,20 @@ class RecentAccount {
   final String email;
   final String provider; // 'email' or 'google'
   final Color avatarColor;
+
+  Map<String, dynamic> toJson() => {
+        'username': username,
+        'displayName': displayName,
+        'email': email,
+        'provider': provider,
+        'avatarColor': avatarColor.toARGB32(),
+      };
+
+  static RecentAccount fromJson(Map<String, dynamic> json) => RecentAccount(
+        username: (json['username'] as String?) ?? '',
+        displayName: (json['displayName'] as String?) ?? '',
+        email: (json['email'] as String?) ?? '',
+        provider: (json['provider'] as String?) ?? 'email',
+        avatarColor: Color((json['avatarColor'] as int?) ?? 0xFF3E7CB1),
+      );
 }

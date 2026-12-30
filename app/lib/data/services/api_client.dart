@@ -10,20 +10,39 @@ class TonyChartApiClient {
   TonyChartApiClient({
     String? baseUrl,
     http.Client? httpClient,
-  })  : baseUrl = baseUrl ??
-            const String.fromEnvironment(
-              'TONYCHART_API_URL',
-              defaultValue: 'http://127.0.0.1:8080',
-            ),
+  })  : _baseUrl = _normalizeBaseUrl(
+          baseUrl ??
+              const String.fromEnvironment(
+                'TONYCHART_API_URL',
+                defaultValue: 'http://127.0.0.1:8080',
+              ),
+        ),
         _http = httpClient ?? http.Client();
 
-  final String baseUrl;
+  String _baseUrl;
   final http.Client _http;
   String? _token;
   WebSocketChannel? _channel;
 
+  String get baseUrl => _baseUrl;
   String? get token => _token;
   bool get hasToken => _token != null && _token!.isNotEmpty;
+
+  static String _normalizeBaseUrl(String raw) {
+    var trimmed = raw.trim();
+    if (trimmed.isEmpty) return 'http://127.0.0.1:8080';
+    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+      trimmed = 'http://$trimmed';
+    }
+    while (trimmed.endsWith('/')) {
+      trimmed = trimmed.substring(0, trimmed.length - 1);
+    }
+    return trimmed;
+  }
+
+  void setBaseUrl(String url) {
+    _baseUrl = _normalizeBaseUrl(url);
+  }
 
   void setToken(String? token) {
     _token = token;
@@ -34,7 +53,7 @@ class TonyChartApiClient {
         if (auth && _token != null) 'Authorization': 'Bearer $_token',
       };
 
-  Uri _uri(String path) => Uri.parse('$baseUrl$path');
+  Uri _uri(String path) => Uri.parse('$_baseUrl$path');
 
   Future<bool> checkHealth() async {
     try {
@@ -87,6 +106,71 @@ class TonyChartApiClient {
       }),
     );
     return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> firebaseExchange({
+    required String uid,
+    required String email,
+    required String username,
+    String? displayName,
+    String deviceName = 'TonyChart Mobile',
+    String platform = 'Android',
+  }) async {
+    final res = await _http
+        .post(
+          _uri('/api/auth/firebase'),
+          headers: _headers(),
+          body: jsonEncode({
+            'uid': uid,
+            'email': email,
+            'username': username,
+            'display_name': ?displayName,
+            'device_name': deviceName,
+            'platform': platform,
+          }),
+        )
+        .timeout(const Duration(seconds: 6));
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> sendMessageHttp({
+    required String chatId,
+    required String ciphertext,
+    String kind = 'text',
+    bool isSilent = false,
+  }) async {
+    final encodedChat = Uri.encodeComponent(chatId);
+    final res = await _http
+        .post(
+          _uri('/api/messages/$encodedChat'),
+          headers: _headers(auth: true),
+          body: jsonEncode({
+            'ciphertext': ciphertext,
+            'kind': kind,
+            'is_silent': isSilent,
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+    return _decode(res);
+  }
+
+  Future<List<Map<String, dynamic>>> listMessages(String chatId) async {
+    final encodedChat = Uri.encodeComponent(chatId);
+    final res = await _http
+        .get(
+          _uri('/api/messages/$encodedChat'),
+          headers: _headers(auth: true),
+        )
+        .timeout(const Duration(seconds: 8));
+    if (res.statusCode >= 400) {
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      throw ApiException(
+        statusCode: res.statusCode,
+        message: (body['error'] as String?) ?? 'Failed to fetch messages',
+      );
+    }
+    final decoded = jsonDecode(res.body) as List<dynamic>;
+    return decoded.whereType<Map<String, dynamic>>().toList();
   }
 
   Future<Map<String, dynamic>> createPairing({
@@ -275,7 +359,7 @@ class TonyChartApiClient {
 
   Stream<Map<String, dynamic>> connectWebSocket() {
     disconnectWebSocket();
-    final wsBase = baseUrl.replaceFirst(RegExp(r'^http'), 'ws');
+    final wsBase = _baseUrl.replaceFirst(RegExp(r'^http'), 'ws');
     final uri = Uri.parse('$wsBase/api/ws?token=${_token ?? ''}');
     final channel = WebSocketChannel.connect(uri);
     _channel = channel;

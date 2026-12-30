@@ -36,6 +36,145 @@ class ChatRepository {
   List<String> get stickerPack => _mock.stickerPack;
   List<({String tag, Color color})> get gifPresets => _mock.gifPresets;
 
+  /// Normalizes a handle to lowercase alphanumeric/underscore without leading `@`.
+  static String normalizeHandle(String raw) => raw
+      .trim()
+      .toLowerCase()
+      .replaceFirst(RegExp(r'^@'), '')
+      .replaceAll(RegExp(r'[^a-z0-9_]'), '');
+
+  /// Canonical symmetric room ID shared by both users in a 1-on-1 DM.
+  static String dmRoomId(String userA, String userB) {
+    final a = normalizeHandle(userA);
+    final b = normalizeHandle(userB);
+    final pair = [a, b]..sort();
+    return 'dm:${pair[0]}:${pair[1]}';
+  }
+
+  /// Resolves the relay room ID used on the server for a given thread.
+  String roomIdForThread(ChatThread thread, String localUsername) {
+    if (thread.isGroup) return thread.id;
+    if (localUsername.trim().isEmpty) return thread.id;
+    return dmRoomId(localUsername, thread.handle);
+  }
+
+  /// Finds an existing thread by exact id OR matching normalized peer handle.
+  ChatThread? findThreadByHandle(String handle) {
+    final norm = normalizeHandle(handle);
+    if (norm.isEmpty) return null;
+    for (final thread in _threads) {
+      if (!thread.isGroup && normalizeHandle(thread.handle) == norm) {
+        return thread;
+      }
+    }
+    return null;
+  }
+
+  /// Ensures a thread exists for an incoming message sender/room.
+  ChatThread upsertIncomingThread({
+    required String id,
+    required String title,
+    required String handle,
+    required String localUsername,
+    bool isGroup = false,
+  }) {
+    final byId = getThreadById(id);
+    if (byId != null) return byId;
+    if (!isGroup) {
+      final byHandle = findThreadByHandle(handle);
+      if (byHandle != null) return byHandle;
+    }
+    const colors = [
+      Color(0xFF3E7CB1),
+      Color(0xFF1F9D8F),
+      Color(0xFF7B61FF),
+      Color(0xFFE67E22),
+      Color(0xFF4CC38A),
+      Color(0xFF5D7698),
+    ];
+    final cleanHandle = handle.trim().startsWith('@')
+        ? handle.trim()
+        : '@${handle.trim()}';
+    final thread = ChatThread(
+      id: id,
+      title: title.trim().isNotEmpty ? title.trim() : cleanHandle,
+      handle: cleanHandle,
+      avatarColor: colors[cleanHandle.hashCode.abs() % colors.length],
+      isOnline: true,
+      isPinned: false,
+      isGroup: isGroup,
+      isHiddenVault: false,
+      isDecoy: false,
+      unreadCount: 0,
+      memberCount: isGroup ? 2 : null,
+      safetyFingerprint: _e2ee.safetyFingerprint(localUsername, cleanHandle),
+      description: isGroup ? 'Encrypted group chat' : 'End-to-end encrypted chat',
+    );
+    _threads.insert(0, thread);
+    _messagesByChat.putIfAbsent(id, () => []);
+    return thread;
+  }
+
+  /// Inserts a message received from the relay server if its ID is not already present.
+  bool addIncomingMessageIfNew({
+    required ChatMessage message,
+    required bool incrementUnread,
+  }) {
+    final list = _messagesByChat.putIfAbsent(message.chatId, () => []);
+    if (list.any((m) => m.id == message.id)) {
+      return false;
+    }
+    list.add(message);
+    list.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    if (incrementUnread) {
+      final idx = _threads.indexWhere((t) => t.id == message.chatId);
+      if (idx != -1) {
+        _threads[idx] = _threads[idx].copyWith(
+          unreadCount: _threads[idx].unreadCount + 1,
+        );
+      }
+    }
+    return true;
+  }
+
+  void replaceMessageId(String chatId, String localId, String serverId) {
+    final list = _messagesByChat[chatId];
+    if (list == null) return;
+    final idx = list.indexWhere((m) => m.id == localId);
+    if (idx == -1) return;
+    list[idx] = list[idx].copyWith(id: serverId, status: MessageStatus.sent);
+  }
+
+  void attachImageBytes(String chatId, String messageId, Uint8List bytes) {
+    final list = _messagesByChat[chatId];
+    if (list == null) return;
+    final idx = list.indexWhere((m) => m.id == messageId);
+    if (idx == -1) return;
+    list[idx] = list[idx].copyWith(imageBytes: bytes);
+  }
+
+  Map<String, dynamic> exportState() => {
+        'threads': _threads.map((t) => t.toJson()).toList(),
+        'messages': {
+          for (final e in _messagesByChat.entries)
+            e.key: e.value.map((m) => m.toJson()).toList(),
+        },
+        'media_items': _mediaItems.map((m) => m.toJson()).toList(),
+      };
+
+  void hydrateState({
+    required List<Map<String, dynamic>> threads,
+    required Map<String, List<Map<String, dynamic>>> messages,
+    required List<Map<String, dynamic>> mediaItems,
+  }) {
+    _threads = threads.map(ChatThread.fromJson).toList();
+    _messagesByChat = {
+      for (final e in messages.entries)
+        e.key: e.value.map(ChatMessage.fromJson).toList(),
+    };
+    _mediaItems = mediaItems.map(MediaItem.fromJson).toList();
+  }
+
   List<ChatThread> getThreads({required VaultState vaultState}) {
     final visible = _threads.where((thread) {
       if (vaultState == VaultState.realUnlocked) return thread.isHiddenVault;
@@ -110,7 +249,28 @@ class ChatRepository {
   }
 
   void addMediaItem(MediaItem item) {
+    if (_mediaItems.any((m) => m.id == item.id)) return;
     _mediaItems.insert(0, item);
+  }
+
+  void updateMediaImageBytes(String mediaId, Uint8List bytes) {
+    final idx = _mediaItems.indexWhere((m) => m.id == mediaId);
+    if (idx == -1) return;
+    final old = _mediaItems[idx];
+    _mediaItems[idx] = MediaItem(
+      id: old.id,
+      chatId: old.chatId,
+      chatTitle: old.chatTitle,
+      senderName: old.senderName,
+      category: old.category,
+      title: old.title,
+      meta: old.meta,
+      timestamp: old.timestamp,
+      accentColor: old.accentColor,
+      url: old.url,
+      duration: old.duration,
+      imageBytes: bytes,
+    );
   }
 
   void attachMediaBlobId(String chatId, String messageId, String blobId) {
