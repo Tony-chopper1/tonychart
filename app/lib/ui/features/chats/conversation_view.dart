@@ -98,12 +98,17 @@ class _ConversationViewState extends State<ConversationView> {
     final caption = await _confirmImageUploadDialog(fileName, bytes);
     if (caption == null || !mounted) return;
 
-    await widget.viewModel.sendImageMessage(
+    final err = await widget.viewModel.sendImageMessage(
       chatId: widget.thread.id,
       fileName: fileName,
       bytes: bytes,
       caption: caption,
     );
+    if (err != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err)),
+      );
+    }
     _scrollToBottom();
   }
 

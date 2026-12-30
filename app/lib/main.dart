@@ -8,11 +8,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final firebaseAuth = FirebaseAuthService();
   await firebaseAuth.initializeIfSupported();
-  runApp(
-    TonyChartApp(
-      viewModel: AppViewModel(firebaseAuthService: firebaseAuth),
-    ),
-  );
+  final viewModel = AppViewModel(firebaseAuthService: firebaseAuth);
+  await viewModel.loadPersistedSession();
+  runApp(TonyChartApp(viewModel: viewModel));
 }
 
 class TonyChartApp extends StatelessWidget {

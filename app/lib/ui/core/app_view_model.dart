@@ -7,6 +7,7 @@ import 'package:tonychart/data/repositories/chat_repository.dart';
 import 'package:tonychart/data/services/api_client.dart';
 import 'package:tonychart/data/services/e2ee_service.dart';
 import 'package:tonychart/data/services/firebase_auth_service.dart';
+import 'package:tonychart/data/services/session_storage.dart';
 import 'package:tonychart/domain/models/models.dart';
 
 enum AppSection { chats, media, qrLink, vault, settings }
@@ -18,10 +19,12 @@ class AppViewModel extends ChangeNotifier {
     TonyChartApiClient? apiClient,
     E2eeService? e2eeService,
     FirebaseAuthService? firebaseAuthService,
+    SessionStorage? sessionStorage,
   })  : _repository = repository ?? ChatRepository(),
         _api = apiClient ?? TonyChartApiClient(),
         _e2ee = e2eeService ?? E2eeService(),
-        _firebaseAuth = firebaseAuthService ?? FirebaseAuthService() {
+        _firebaseAuth = firebaseAuthService ?? FirebaseAuthService(),
+        _storage = sessionStorage ?? SessionStorage() {
     _recoveryPhrase = _repository.generateMockRecoveryKey();
     _selectedChatId = null;
   }
@@ -30,18 +33,24 @@ class AppViewModel extends ChangeNotifier {
   final TonyChartApiClient _api;
   final E2eeService _e2ee;
   final FirebaseAuthService _firebaseAuth;
+  final SessionStorage _storage;
   StreamSubscription<Map<String, dynamic>>? _wsSub;
+  Timer? _wsReconnectTimer;
+  bool _disposed = false;
   final List<Timer> _scheduledTimers = [];
 
   // Session & auth (show Sign Up / Log In screen first on launch)
   bool _isAuthenticated = false;
   bool _serverOnline = false;
+  bool _wsConnected = false;
   List<LinkedDevice>? _liveDevices;
   String? _authError;
+  String? _lastDeliveryError;
   String _currentUsername = '';
   String _currentDisplayName = '';
   String _currentEmail = '';
   String _currentBio = '';
+  String _currentProvider = 'email';
   Uint8List? _currentAvatarBytes;
   late String _recoveryPhrase;
 
@@ -67,9 +76,11 @@ class AppViewModel extends ChangeNotifier {
   // Getters
   bool get isAuthenticated => _isAuthenticated;
   bool get serverOnline => _serverOnline;
+  bool get wsConnected => _wsConnected;
   bool get isFirebaseReady => _firebaseAuth.isReady;
   bool get hasLiveSession => _api.hasToken;
   String? get authError => _authError;
+  String? get lastDeliveryError => _lastDeliveryError;
   String get apiBaseUrl => _api.baseUrl;
   TonyChartApiClient get api => _api;
   String get currentUsername => _currentUsername;
@@ -152,10 +163,180 @@ class AppViewModel extends ChangeNotifier {
       .getThreads(vaultState: _vaultState)
       .fold<int>(0, (sum, t) => sum + t.unreadCount);
 
+  // Persistence
+  Future<void> loadPersistedSession() async {
+    final data = await _storage.loadAll();
+    final savedUrl = data['api_base_url'] as String?;
+    if (savedUrl != null && savedUrl.trim().isNotEmpty) {
+      _api.setBaseUrl(savedUrl);
+    }
+
+    _themeMode = (data['theme_dark'] as bool? ?? true)
+        ? ThemeMode.dark
+        : ThemeMode.light;
+    _currentUsername = (data['username'] as String?) ?? '';
+    _currentDisplayName = (data['display_name'] as String?) ?? '';
+    _currentEmail = (data['email'] as String?) ?? '';
+    _currentBio = (data['bio'] as String?) ?? '';
+    _currentProvider = (data['provider'] as String?) ?? 'email';
+    final avatarB64 = data['avatar_b64'] as String?;
+    if (avatarB64 != null && avatarB64.isNotEmpty) {
+      try {
+        _currentAvatarBytes = base64Decode(avatarB64);
+      } catch (_) {}
+    }
+    final phrase = data['recovery_phrase'] as String?;
+    if (phrase != null && phrase.isNotEmpty) {
+      _recoveryPhrase = phrase;
+    }
+    _vaultPinHash = data['vault_pin_hash'] as String?;
+
+    final rawRecents =
+        (data['recent_accounts'] as List<Map<String, dynamic>>?) ?? const [];
+    _recentAccounts
+      ..clear()
+      ..addAll(rawRecents.map(RecentAccount.fromJson));
+
+    final threads =
+        (data['threads'] as List<Map<String, dynamic>>?) ?? const [];
+    final messages =
+        (data['messages'] as Map<String, List<Map<String, dynamic>>>?) ??
+            const {};
+    final mediaItems =
+        (data['media_items'] as List<Map<String, dynamic>>?) ?? const [];
+    if (threads.isNotEmpty || messages.isNotEmpty || mediaItems.isNotEmpty) {
+      _repository.hydrateState(
+        threads: threads,
+        messages: messages,
+        mediaItems: mediaItems,
+      );
+    }
+
+    final savedToken = data['auth_token'] as String?;
+    final wasAuthenticated = (data['is_authenticated'] as bool?) ?? false;
+    final fbUser = _firebaseAuth.currentUser;
+
+    if (wasAuthenticated && (_currentUsername.isNotEmpty || fbUser != null)) {
+      _isAuthenticated = true;
+      if (savedToken != null && savedToken.isNotEmpty) {
+        _api.setToken(savedToken);
+      }
+      if (fbUser != null && _currentEmail.isEmpty) {
+        _currentEmail = fbUser.email;
+      }
+      if (fbUser != null && _currentUsername.isEmpty) {
+        final fallback = fbUser.email.contains('@')
+            ? fbUser.email.split('@').first
+            : fbUser.displayName;
+        _currentUsername = fallback.startsWith('@') ? fallback : '@$fallback';
+      }
+      if (_currentDisplayName.isEmpty) {
+        _currentDisplayName = fbUser?.displayName ??
+            _currentUsername.replaceFirst(RegExp(r'^@'), '');
+      }
+      final savedChat = data['selected_chat_id'] as String?;
+      if (savedChat != null && _repository.getThreadById(savedChat) != null) {
+        _selectedChatId = savedChat;
+      }
+    }
+
+    notifyListeners();
+
+    if (_isAuthenticated) {
+      unawaited(_bootstrapLiveConnection(fbUser: fbUser));
+    } else {
+      unawaited(checkServerHealth());
+    }
+  }
+
+  Future<void> _bootstrapLiveConnection({FirebaseAuthResult? fbUser}) async {
+    final online = await checkServerHealth();
+    if (!online) return;
+    if (!_api.hasToken && fbUser != null) {
+      await _exchangeFirebaseForRelayToken(
+        uid: fbUser.uid,
+        email: fbUser.email,
+        username: _currentUsername,
+        displayName: _currentDisplayName,
+      );
+    }
+    if (_api.hasToken) {
+      unawaited(refreshDevices());
+      _startWebSocket();
+      for (final thread
+          in _repository.getThreads(vaultState: VaultState.locked)) {
+        unawaited(syncChatMessages(thread.id));
+      }
+    }
+  }
+
+  void _persistSession() {
+    unawaited(
+      _storage.saveSession(
+        isAuthenticated: _isAuthenticated,
+        authToken: _api.token,
+        apiBaseUrl: _api.baseUrl,
+        username: _currentUsername,
+        displayName: _currentDisplayName,
+        email: _currentEmail,
+        bio: _currentBio,
+        avatarB64: _currentAvatarBytes != null
+            ? base64Encode(_currentAvatarBytes!)
+            : null,
+        provider: _currentProvider,
+        recoveryPhrase: _recoveryPhrase,
+        vaultPinHash: _vaultPinHash,
+        isDarkMode: isDarkMode,
+        recentAccounts: _recentAccounts.map((a) => a.toJson()).toList(),
+        selectedChatId: _selectedChatId,
+      ),
+    );
+  }
+
+  void _persistChats() {
+    final exported = _repository.exportState();
+    unawaited(
+      _storage.saveChats(
+        threads: (exported['threads'] as List).cast<Map<String, dynamic>>(),
+        messages: (exported['messages'] as Map<String, dynamic>).map(
+          (k, v) => MapEntry(k, (v as List).cast<Map<String, dynamic>>()),
+        ),
+        mediaItems:
+            (exported['media_items'] as List).cast<Map<String, dynamic>>(),
+      ),
+    );
+  }
+
+  Future<bool> setServerUrl(String url) async {
+    _api.setBaseUrl(url);
+    await _storage.saveApiBaseUrl(_api.baseUrl);
+    final online = await checkServerHealth();
+    if (online && _isAuthenticated) {
+      final fbUser = _firebaseAuth.currentUser;
+      if (!_api.hasToken && fbUser != null) {
+        await _exchangeFirebaseForRelayToken(
+          uid: fbUser.uid,
+          email: fbUser.email,
+          username: _currentUsername,
+          displayName: _currentDisplayName,
+        );
+      }
+      if (_api.hasToken) {
+        unawaited(refreshDevices());
+        _startWebSocket();
+        final activeChat = _selectedChatId;
+        if (activeChat != null) unawaited(syncChatMessages(activeChat));
+      }
+    }
+    notifyListeners();
+    return online;
+  }
+
   // Commands
   void toggleTheme() {
     _themeMode =
         _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    _persistSession();
     notifyListeners();
   }
 
@@ -179,7 +360,11 @@ class AppViewModel extends ChangeNotifier {
     _replyPreview = null;
     if (chatId != null) {
       _repository.markAsRead(chatId);
+      if (_api.hasToken) {
+        unawaited(syncChatMessages(chatId));
+      }
     }
+    _persistSession();
     notifyListeners();
   }
 
@@ -198,6 +383,11 @@ class AppViewModel extends ChangeNotifier {
     );
     _selectedChatId = thread.id;
     _activeSection = AppSection.chats;
+    _persistChats();
+    _persistSession();
+    if (_api.hasToken) {
+      unawaited(syncChatMessages(thread.id));
+    }
     notifyListeners();
     return thread;
   }
@@ -227,10 +417,14 @@ class AppViewModel extends ChangeNotifier {
       localUsername: _currentUsername.isEmpty ? '@me' : _currentUsername,
     );
     if (parsed.idCode.isNotEmpty) {
-      // Tag unique code inside thread selection notification
       _selectedChatId = thread.id;
     }
     _activeSection = AppSection.chats;
+    _persistChats();
+    _persistSession();
+    if (_api.hasToken) {
+      unawaited(syncChatMessages(thread.id));
+    }
     notifyListeners();
     return thread;
   }
@@ -284,13 +478,19 @@ class AppViewModel extends ChangeNotifier {
       replyToPreview: _replyPreview,
       isStegoHidden: isStegoHidden,
     );
+    _replyPreview = null;
+    _lastDeliveryError = null;
+    _persistChats();
+    notifyListeners();
+
     if (scheduledFor != null) {
       final delay = scheduledFor.difference(DateTime.now());
       if (_api.hasToken) {
+        final roomId = _roomIdForChat(chatId);
         unawaited(
           _api
               .scheduleMessage(
-                chatId: chatId,
+                chatId: roomId,
                 ciphertext: trimmed,
                 deliverAt: scheduledFor,
                 kind: isStegoHidden ? 'stego_image' : 'text',
@@ -302,17 +502,27 @@ class AppViewModel extends ChangeNotifier {
       if (!delay.isNegative && delay.inHours < 24) {
         final timer = Timer(delay, () {
           _repository.markMessageSent(chatId, msg.id);
+          _persistChats();
           notifyListeners();
         });
         _scheduledTimers.add(timer);
       }
+      return;
     }
-    _replyPreview = null;
-    notifyListeners();
+
+    unawaited(
+      _transmitMessage(
+        localChatId: chatId,
+        localMessageId: msg.id,
+        ciphertext: trimmed,
+        kind: isStegoHidden ? 'stego_image' : 'text',
+        isSilent: isSilent,
+      ),
+    );
   }
 
   void sendSticker({required String chatId, required String emoji}) {
-    _repository.addMessage(
+    final msg = _repository.addMessage(
       chatId: chatId,
       text: emoji,
       kind: MessageKind.sticker,
@@ -320,11 +530,20 @@ class AppViewModel extends ChangeNotifier {
       replyToPreview: _replyPreview,
     );
     _replyPreview = null;
+    _persistChats();
     notifyListeners();
+    unawaited(
+      _transmitMessage(
+        localChatId: chatId,
+        localMessageId: msg.id,
+        ciphertext: emoji,
+        kind: 'sticker',
+      ),
+    );
   }
 
   void sendGif({required String chatId, required String tag}) {
-    _repository.addMessage(
+    final msg = _repository.addMessage(
       chatId: chatId,
       text: 'GIF: $tag',
       kind: MessageKind.gif,
@@ -332,12 +551,22 @@ class AppViewModel extends ChangeNotifier {
       replyToPreview: _replyPreview,
     );
     _replyPreview = null;
+    _persistChats();
     notifyListeners();
+    unawaited(
+      _transmitMessage(
+        localChatId: chatId,
+        localMessageId: msg.id,
+        ciphertext: tag,
+        kind: 'gif',
+      ),
+    );
   }
 
   /// Shares a regular photo (distinct from steganography/encoded images), adds it
-  /// to the shared Media → Images library, and uploads it encrypted when online.
-  Future<void> sendImageMessage({
+  /// to the shared Media → Images library, uploads it encrypted to the server,
+  /// and delivers the envelope to the recipient instantly over the live relay.
+  Future<String?> sendImageMessage({
     required String chatId,
     required String fileName,
     required Uint8List bytes,
@@ -373,24 +602,304 @@ class AppViewModel extends ChangeNotifier {
       ),
     );
     _replyPreview = null;
+    _lastDeliveryError = null;
+    _persistChats();
     notifyListeners();
 
-    if (_api.hasToken) {
-      try {
-        final key = _repository.generateSnapshotKey();
-        final sealed = _e2ee.sealSnapshot(base64Encode(bytes), key);
-        final res = await _api.uploadMedia(
-          contentType: _guessImageMime(fileName),
-          ciphertextB64: sealed,
-        );
-        final blobId = res['blob_id'] as String?;
-        if (blobId != null) {
-          _repository.attachMediaBlobId(chatId, msg.id, blobId);
-          notifyListeners();
-        }
-      } catch (_) {
-        // Keep local image preview even if upload fails transiently.
+    if (!_api.hasToken) {
+      _lastDeliveryError = 'Not connected to server — image saved locally only.';
+      notifyListeners();
+      return _lastDeliveryError;
+    }
+
+    try {
+      final key = _repository.generateSnapshotKey();
+      final sealed = _e2ee.sealSnapshot(base64Encode(bytes), key);
+      final res = await _api.uploadMedia(
+        contentType: _guessImageMime(fileName),
+        ciphertextB64: sealed,
+      );
+      final blobId = res['blob_id'] as String?;
+      if (blobId == null || blobId.isEmpty) {
+        _lastDeliveryError = 'Image upload returned no blob ID.';
+        notifyListeners();
+        return _lastDeliveryError;
       }
+      _repository.attachMediaBlobId(chatId, msg.id, blobId);
+      final envelope = jsonEncode({
+        'v': 1,
+        'name': fileName,
+        'meta': '$sizeLabel · Photo',
+        'blob_id': blobId,
+        'key': key,
+        'caption': caption.trim(),
+      });
+      await _transmitMessage(
+        localChatId: chatId,
+        localMessageId: msg.id,
+        ciphertext: envelope,
+        kind: 'image',
+      );
+      _persistChats();
+      notifyListeners();
+      return null;
+    } catch (e) {
+      _lastDeliveryError =
+          e is ApiException ? e.message : 'Failed to send image to server';
+      notifyListeners();
+      return _lastDeliveryError;
+    }
+  }
+
+  String _roomIdForChat(String localChatId) {
+    final thread = _repository.getThreadById(localChatId);
+    if (thread == null) return localChatId;
+    return _repository.roomIdForThread(thread, _currentUsername);
+  }
+
+  Future<void> _transmitMessage({
+    required String localChatId,
+    required String localMessageId,
+    required String ciphertext,
+    String kind = 'text',
+    bool isSilent = false,
+  }) async {
+    if (!_api.hasToken) return;
+    final roomId = _roomIdForChat(localChatId);
+    try {
+      final res = await _api.sendMessageHttp(
+        chatId: roomId,
+        ciphertext: ciphertext,
+        kind: kind,
+        isSilent: isSilent,
+      );
+      final serverId = res['id'] as String?;
+      if (serverId != null && serverId.isNotEmpty) {
+        _repository.replaceMessageId(localChatId, localMessageId, serverId);
+        _persistChats();
+      }
+      _serverOnline = true;
+      _lastDeliveryError = null;
+      notifyListeners();
+    } catch (e) {
+      try {
+        _api.sendWsMessage(
+          chatId: roomId,
+          ciphertext: ciphertext,
+          kind: kind,
+          isSilent: isSilent,
+        );
+      } catch (_) {}
+      _lastDeliveryError =
+          e is ApiException ? e.message : 'Message delivery failed';
+      notifyListeners();
+    }
+  }
+
+  Future<void> syncChatMessages(String localChatId) async {
+    if (!_api.hasToken) return;
+    final roomId = _roomIdForChat(localChatId);
+    try {
+      final rows = await _api.listMessages(roomId);
+      var changed = false;
+      for (final row in rows) {
+        final didAdd =
+            _ingestServerMessage(row, forceLocalChatId: localChatId);
+        if (didAdd) changed = true;
+      }
+      if (changed) {
+        _persistChats();
+        notifyListeners();
+      }
+    } catch (_) {
+      // Keep cached history when offline.
+    }
+  }
+
+  bool _ingestServerMessage(
+    Map<String, dynamic> event, {
+    String? forceLocalChatId,
+  }) {
+    final msgId = (event['id'] as String?) ?? '';
+    final roomChatId = (event['chat_id'] as String?) ?? '';
+    final senderUsername = (event['sender_username'] as String?) ?? '@user';
+    final ciphertext = (event['ciphertext'] as String?) ?? '';
+    final kindStr = (event['kind'] as String?) ?? 'text';
+    final isSilent = (event['is_silent'] as bool?) ?? false;
+    final createdAt =
+        DateTime.tryParse((event['created_at'] as String?) ?? '') ??
+            DateTime.now();
+
+    if (msgId.isEmpty || roomChatId.isEmpty || ciphertext.isEmpty) return false;
+
+    final myNorm = ChatRepository.normalizeHandle(_currentUsername);
+    final senderNorm = ChatRepository.normalizeHandle(senderUsername);
+    final isOutgoing = myNorm.isNotEmpty && senderNorm == myNorm;
+
+    String? peerHandle;
+    if (roomChatId.startsWith('dm:')) {
+      final parts = roomChatId.split(':');
+      if (parts.length == 3) {
+        final a = parts[1];
+        final b = parts[2];
+        if (myNorm.isNotEmpty && a != myNorm && b != myNorm) {
+          return false;
+        }
+        peerHandle = a == myNorm ? b : a;
+      }
+    }
+
+    String localChatId;
+    if (forceLocalChatId != null &&
+        _repository.getThreadById(forceLocalChatId) != null) {
+      localChatId = forceLocalChatId;
+    } else if (peerHandle != null && peerHandle.isNotEmpty) {
+      final existing = _repository.findThreadByHandle(peerHandle);
+      if (existing != null) {
+        localChatId = existing.id;
+      } else {
+        final created = _repository.upsertIncomingThread(
+          id: roomChatId,
+          title: peerHandle,
+          handle: '@$peerHandle',
+          localUsername: _currentUsername,
+        );
+        localChatId = created.id;
+      }
+    } else {
+      final existing = _repository.getThreadById(roomChatId);
+      if (existing != null) {
+        localChatId = existing.id;
+      } else {
+        final created = _repository.upsertIncomingThread(
+          id: roomChatId,
+          title: isOutgoing ? roomChatId : senderUsername,
+          handle: senderUsername,
+          localUsername: _currentUsername,
+          isGroup: !roomChatId.startsWith('dm:'),
+        );
+        localChatId = created.id;
+      }
+    }
+
+    final kind = switch (kindStr) {
+      'image' => MessageKind.image,
+      'sticker' => MessageKind.sticker,
+      'gif' => MessageKind.gif,
+      'stego_image' => MessageKind.stegoImage,
+      'file' => MessageKind.file,
+      _ => MessageKind.text,
+    };
+
+    String displayText = ciphertext;
+    String? attachmentName;
+    String? attachmentMeta;
+    String? blobId;
+    String? snapshotKey;
+    String? stickerEmoji;
+    String? gifTag;
+
+    if (kind == MessageKind.sticker) {
+      stickerEmoji = ciphertext;
+    } else if (kind == MessageKind.gif) {
+      gifTag = ciphertext;
+      displayText = 'GIF: $ciphertext';
+    } else if (kind == MessageKind.image) {
+      try {
+        final env = jsonDecode(ciphertext) as Map<String, dynamic>;
+        attachmentName = (env['name'] as String?) ?? 'image.jpg';
+        attachmentMeta = (env['meta'] as String?) ?? 'Photo';
+        blobId = env['blob_id'] as String?;
+        snapshotKey = env['key'] as String?;
+        displayText = (env['caption'] as String?) ?? '';
+      } catch (_) {
+        attachmentName = 'image.jpg';
+        attachmentMeta = 'Photo';
+      }
+    }
+
+    final message = ChatMessage(
+      id: msgId,
+      chatId: localChatId,
+      senderName: isOutgoing ? 'You' : senderUsername,
+      isOutgoing: isOutgoing,
+      text: displayText,
+      timestamp: createdAt,
+      kind: kind,
+      status: isOutgoing ? MessageStatus.sent : MessageStatus.read,
+      isSilent: isSilent,
+      stickerEmoji: stickerEmoji,
+      gifTag: gifTag,
+      isStegoHidden: kind == MessageKind.stegoImage,
+      attachmentName: attachmentName,
+      attachmentMeta: attachmentMeta,
+      mediaBlobId: blobId,
+    );
+
+    final isActive =
+        _selectedChatId == localChatId && _activeSection == AppSection.chats;
+    final added = _repository.addIncomingMessageIfNew(
+      message: message,
+      incrementUnread: !isOutgoing && !isActive,
+    );
+
+    if (added &&
+        kind == MessageKind.image &&
+        blobId != null &&
+        blobId.isNotEmpty) {
+      final thread = _repository.getThreadById(localChatId);
+      final mediaId = 'img_$msgId';
+      _repository.addMediaItem(
+        MediaItem(
+          id: mediaId,
+          chatId: localChatId,
+          chatTitle: thread?.title ?? senderUsername,
+          senderName: isOutgoing ? 'You' : senderUsername,
+          category: MediaCategory.images,
+          title: attachmentName ?? 'image.jpg',
+          meta: attachmentMeta ?? 'Photo',
+          timestamp: createdAt,
+          accentColor: const Color(0xFF3E7CB1),
+        ),
+      );
+      unawaited(
+        _downloadAndDecryptImage(
+          chatId: localChatId,
+          messageId: msgId,
+          mediaId: mediaId,
+          blobId: blobId,
+          key: snapshotKey,
+        ),
+      );
+    }
+
+    return added;
+  }
+
+  Future<void> _downloadAndDecryptImage({
+    required String chatId,
+    required String messageId,
+    required String mediaId,
+    required String blobId,
+    String? key,
+  }) async {
+    try {
+      final res = await _api.downloadMedia(blobId);
+      final ct = res['ciphertext_b64'] as String?;
+      if (ct == null || ct.isEmpty) return;
+      final Uint8List bytes;
+      if (key != null && key.isNotEmpty) {
+        final rawB64 = _e2ee.openSnapshot(ct, key);
+        bytes = base64Decode(rawB64);
+      } else {
+        bytes = base64Decode(ct);
+      }
+      _repository.attachImageBytes(chatId, messageId, bytes);
+      _repository.updateMediaImageBytes(mediaId, bytes);
+      _persistChats();
+      notifyListeners();
+    } catch (_) {
+      // Leave placeholder if download/decrypt fails transiently.
     }
   }
 
@@ -573,6 +1082,7 @@ class AppViewModel extends ChangeNotifier {
       }
       _recordRecentAccount(provider: 'email');
       _serverOnline = true;
+      _persistSession();
       await refreshDevices();
       _startWebSocket();
       return true;
@@ -595,10 +1105,18 @@ class AppViewModel extends ChangeNotifier {
         platform: 'Desktop',
       );
       _applyAuthResponse(res);
+      if (username.contains('@') && _currentEmail.isEmpty) {
+        _currentEmail = username.trim().toLowerCase();
+      }
       _recordRecentAccount(provider: 'email');
       _serverOnline = true;
+      _persistSession();
       await refreshDevices();
       _startWebSocket();
+      for (final thread
+          in _repository.getThreads(vaultState: VaultState.locked)) {
+        unawaited(syncChatMessages(thread.id));
+      }
       return true;
     } catch (e) {
       _authError = e is ApiException ? e.message : 'Server unreachable';
@@ -671,19 +1189,86 @@ class AppViewModel extends ChangeNotifier {
   }
 
   void _startWebSocket() {
+    _wsReconnectTimer?.cancel();
     _wsSub?.cancel();
-    if (!_api.hasToken) return;
+    if (!_api.hasToken || _disposed) return;
     try {
       _wsSub = _api.connectWebSocket().listen(
         (event) {
-          if (event['type'] == 'device_paired') {
+          if (!_wsConnected) {
+            _wsConnected = true;
+            _serverOnline = true;
+            notifyListeners();
+          }
+          final type = event['type'];
+          if (type == 'device_paired') {
             unawaited(refreshDevices());
+          } else if (type == 'message') {
+            final changed = _ingestServerMessage(event);
+            if (changed) {
+              _persistChats();
+              notifyListeners();
+            }
           }
         },
-        onError: (_) {},
+        onError: (_) {
+          _wsConnected = false;
+          _scheduleWsReconnect();
+        },
+        onDone: () {
+          _wsConnected = false;
+          _scheduleWsReconnect();
+        },
       );
+      _wsConnected = true;
+      notifyListeners();
     } catch (_) {
-      // Offline / unsupported environment — safe fallback.
+      _wsConnected = false;
+      _scheduleWsReconnect();
+    }
+  }
+
+  void _scheduleWsReconnect() {
+    _wsReconnectTimer?.cancel();
+    if (_disposed || !_isAuthenticated || !_api.hasToken) return;
+    _wsReconnectTimer = Timer(const Duration(seconds: 3), () {
+      if (!_disposed && _isAuthenticated && _api.hasToken) {
+        _startWebSocket();
+      }
+    });
+  }
+
+  Future<void> _exchangeFirebaseForRelayToken({
+    required String uid,
+    required String email,
+    required String username,
+    String? displayName,
+  }) async {
+    try {
+      final res = await _api.firebaseExchange(
+        uid: uid,
+        email: email,
+        username: username,
+        displayName: displayName,
+      );
+      final token = res['token'] as String?;
+      final user = res['user'] as Map<String, dynamic>?;
+      if (token != null && token.isNotEmpty) {
+        _api.setToken(token);
+      }
+      if (user != null) {
+        _currentUsername = (user['username'] as String?) ?? _currentUsername;
+      }
+      _serverOnline = true;
+      _persistSession();
+      _startWebSocket();
+      for (final thread
+          in _repository.getThreads(vaultState: VaultState.locked)) {
+        unawaited(syncChatMessages(thread.id));
+      }
+      notifyListeners();
+    } catch (_) {
+      // Relay server may not be reachable yet — keep Firebase login persisted.
     }
   }
 
@@ -740,6 +1325,7 @@ class AppViewModel extends ChangeNotifier {
     _vaultState = VaultState.realUnlocked;
     _selectedChatId = visibleThreads.firstOrNull?.id;
     _activeSection = AppSection.chats;
+    _persistSession();
     notifyListeners();
   }
 
@@ -795,9 +1381,11 @@ class AppViewModel extends ChangeNotifier {
     if (displayName != null && displayName.trim().isNotEmpty) {
       _currentDisplayName = displayName.trim();
     }
+    _currentProvider = provider;
     _recordRecentAccount(provider: provider);
     _isAuthenticated = true;
     _panicLocked = false;
+    _persistSession();
     notifyListeners();
   }
 
@@ -826,6 +1414,7 @@ class AppViewModel extends ChangeNotifier {
 
   void setProfileImage(Uint8List? bytes) {
     _currentAvatarBytes = bytes;
+    _persistSession();
     notifyListeners();
   }
 
@@ -841,11 +1430,20 @@ class AppViewModel extends ChangeNotifier {
       _currentUsername = handle.startsWith('@') ? handle : '@$handle';
     }
     _currentBio = bio.trim();
+    _persistSession();
+    if (_api.hasToken) {
+      unawaited(
+        _api
+            .updateProfile(displayName: _currentDisplayName, bio: _currentBio)
+            .catchError((_) => <String, dynamic>{}),
+      );
+    }
     notifyListeners();
   }
 
   void regenerateRecoveryPhrase() {
     _recoveryPhrase = _repository.generateMockRecoveryKey();
+    _persistSession();
     notifyListeners();
   }
 
@@ -867,6 +1465,12 @@ class AppViewModel extends ChangeNotifier {
         displayName: result.displayName,
         provider: result.provider,
       );
+      await _exchangeFirebaseForRelayToken(
+        uid: result.uid,
+        email: result.email,
+        username: username,
+        displayName: result.displayName,
+      );
       return true;
     } catch (e) {
       _authError = e.toString().replaceFirst(RegExp(r'^\[.*?\]\s*'), '');
@@ -885,11 +1489,20 @@ class AppViewModel extends ChangeNotifier {
         email: email,
         password: password,
       );
+      final handle = result.displayName.contains(' ')
+          ? result.email.split('@').first
+          : result.displayName;
       signIn(
-        result.displayName,
+        handle,
         email: result.email,
         displayName: result.displayName,
         provider: result.provider,
+      );
+      await _exchangeFirebaseForRelayToken(
+        uid: result.uid,
+        email: result.email,
+        username: handle,
+        displayName: result.displayName,
       );
       return true;
     } catch (e) {
@@ -904,14 +1517,21 @@ class AppViewModel extends ChangeNotifier {
     try {
       final result = await _firebaseAuth.signInWithGoogle();
       if (result == null) return false;
-      final handle = (usernameOverride != null && usernameOverride.trim().isNotEmpty)
-          ? usernameOverride.trim()
-          : result.email.split('@').first;
+      final handle =
+          (usernameOverride != null && usernameOverride.trim().isNotEmpty)
+              ? usernameOverride.trim()
+              : result.email.split('@').first;
       signIn(
         handle,
         email: result.email,
         displayName: result.displayName,
         provider: 'google',
+      );
+      await _exchangeFirebaseForRelayToken(
+        uid: result.uid,
+        email: result.email,
+        username: handle,
+        displayName: result.displayName,
       );
       return true;
     } catch (e) {
@@ -923,20 +1543,37 @@ class AppViewModel extends ChangeNotifier {
 
   void signOut() {
     unawaited(_firebaseAuth.signOut().catchError((_) {}));
+    _wsReconnectTimer?.cancel();
     _wsSub?.cancel();
     _wsSub = null;
+    _wsConnected = false;
     _api.disconnectWebSocket();
     _api.setToken(null);
     _liveDevices = null;
     _authError = null;
+    _lastDeliveryError = null;
     _isAuthenticated = false;
     _vaultState = VaultState.locked;
     _activeSection = AppSection.chats;
+    _persistSession();
     notifyListeners();
+  }
+
+  /// Exposed solely for unit/widget tests to simulate a live WS message event.
+  @visibleForTesting
+  bool handleIncomingServerMessageForTest(Map<String, dynamic> event) {
+    final added = _ingestServerMessage(event);
+    if (added) {
+      _persistChats();
+      notifyListeners();
+    }
+    return added;
   }
 
   @override
   void dispose() {
+    _disposed = true;
+    _wsReconnectTimer?.cancel();
     for (final timer in _scheduledTimers) {
       timer.cancel();
     }

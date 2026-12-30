@@ -2,10 +2,16 @@ use axum::{
     extract::{Path, State},
     Json,
 };
-use serde::Serialize;
+use chrono::Utc;
+use serde::{Deserialize, Serialize};
 use sqlx::Row;
+use uuid::Uuid;
 
-use crate::{auth::AuthUser, error::AppError, state::AppState};
+use crate::{
+    auth::AuthUser,
+    error::AppError,
+    state::{AppState, WsEvent},
+};
 
 #[derive(Debug, Serialize)]
 pub struct MessageEnvelope {
@@ -17,6 +23,14 @@ pub struct MessageEnvelope {
     pub kind: String,
     pub is_silent: bool,
     pub created_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SendMessageRequest {
+    pub ciphertext: String,
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub is_silent: bool,
 }
 
 pub async fn list_messages(
@@ -47,4 +61,63 @@ pub async fn list_messages(
         .collect();
 
     Ok(Json(items))
+}
+
+/// Persists a message in SQLite and immediately broadcasts `WsEvent::Message`
+/// to all connected WebSocket clients so both sides see it instantly.
+pub async fn send_message(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(chat_id): Path<String>,
+    Json(req): Json<SendMessageRequest>,
+) -> Result<Json<MessageEnvelope>, AppError> {
+    let clean_chat = chat_id.trim();
+    if clean_chat.is_empty() {
+        return Err(AppError::BadRequest("chat_id cannot be empty".into()));
+    }
+    let ciphertext = req.ciphertext.trim();
+    if ciphertext.is_empty() {
+        return Err(AppError::BadRequest("message cannot be empty".into()));
+    }
+
+    let id = Uuid::new_v4().to_string();
+    let kind = req.kind.unwrap_or_else(|| "text".to_string());
+    let created_at = Utc::now().to_rfc3339();
+
+    sqlx::query(
+        "INSERT INTO messages (id, chat_id, sender_id, sender_username, ciphertext, kind, is_silent, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(&id)
+    .bind(clean_chat)
+    .bind(&auth.user_id)
+    .bind(&auth.username)
+    .bind(ciphertext)
+    .bind(&kind)
+    .bind(if req.is_silent { 1_i64 } else { 0_i64 })
+    .bind(&created_at)
+    .execute(&state.pool)
+    .await?;
+
+    let _ = state.events.send(WsEvent::Message {
+        id: id.clone(),
+        chat_id: clean_chat.to_string(),
+        sender_id: auth.user_id.clone(),
+        sender_username: auth.username.clone(),
+        ciphertext: ciphertext.to_string(),
+        kind: kind.clone(),
+        is_silent: req.is_silent,
+        created_at: created_at.clone(),
+    });
+
+    Ok(Json(MessageEnvelope {
+        id,
+        chat_id: clean_chat.to_string(),
+        sender_id: auth.user_id,
+        sender_username: auth.username,
+        ciphertext: ciphertext.to_string(),
+        kind,
+        is_silent: req.is_silent,
+        created_at,
+    }))
 }

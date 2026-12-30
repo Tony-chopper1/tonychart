@@ -28,6 +28,22 @@ class FirebaseAuthService {
 
   bool get isReady => _initialized;
 
+  FirebaseAuthResult? get currentUser {
+    if (!_initialized) return null;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return null;
+    final email = user.email ?? '';
+    return FirebaseAuthResult(
+      uid: user.uid,
+      email: email,
+      displayName: user.displayName ??
+          (email.contains('@') ? email.split('@').first : 'User'),
+      provider: user.providerData.any((p) => p.providerId == 'google.com')
+          ? 'google'
+          : 'email',
+    );
+  }
+
   static bool get isPlatformSupported {
     if (kIsWeb) return false;
     return defaultTargetPlatform == TargetPlatform.android ||
