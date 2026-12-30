@@ -21,7 +21,6 @@
   <a href="#features">Features</a> &nbsp;&middot;&nbsp;
   <a href="#hidden-features">Hidden Features</a> &nbsp;&middot;&nbsp;
   <a href="#architecture">Architecture</a> &nbsp;&middot;&nbsp;
-  <a href="#getting-started">Getting Started</a> &nbsp;&middot;&nbsp;
   <a href="#security-model">Security</a>
 </p>
 
@@ -265,36 +264,6 @@ tonychart/
 │   ├── src/               # Modular REST + WebSocket handlers and background dispatcher
 │   └── tests/             # End-to-end API integration tests
 └── docs/                  # Architecture spec, roadmap, and README screenshot assets
-```
-
----
-
-# Getting Started
-
-## Prerequisites
-- **Flutter** `3.27+` / Dart `3.13+`
-- **Rust** `1.80+` and Cargo (`~/.cargo/bin`)
-- Optional: **Firebase project** (`flutterfire configure`) for real Google Sign-In on Android, iOS, and macOS
-
-## 1. Test the Rust E2EE Core
-```bash
-cd crypto_core
-cargo test
-```
-
-## 2. Run the Rust Backend Server
-```bash
-cd server
-cargo test
-cargo run        # listens on http://127.0.0.1:8080 (zero-Docker SQLite dev mode)
-```
-
-## 3. Run the Flutter Client
-```bash
-cd app
-flutter pub get
-flutter test
-flutter run -d linux   # or android / ios / macos / windows
 ```
 
 ---
