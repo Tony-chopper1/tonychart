@@ -23,7 +23,7 @@ class AppViewModel extends ChangeNotifier {
         _e2ee = e2eeService ?? E2eeService(),
         _firebaseAuth = firebaseAuthService ?? FirebaseAuthService() {
     _recoveryPhrase = _repository.generateMockRecoveryKey();
-    _selectedChatId = 'c_maya';
+    _selectedChatId = null;
   }
 
   final ChatRepository _repository;
@@ -38,28 +38,13 @@ class AppViewModel extends ChangeNotifier {
   bool _serverOnline = false;
   List<LinkedDevice>? _liveDevices;
   String? _authError;
-  String _currentUsername = '@tonychart_dev';
-  String _currentDisplayName = 'TonyChart User';
+  String _currentUsername = '';
+  String _currentDisplayName = '';
   String _currentEmail = '';
-  String _currentBio = 'Zero-knowledge identity active';
+  String _currentBio = '';
   late String _recoveryPhrase;
 
-  final List<RecentAccount> _recentAccounts = [
-    const RecentAccount(
-      username: '@tonychart_dev',
-      displayName: 'TonyChart User',
-      email: 'dev@tonychart.app',
-      provider: 'email',
-      avatarColor: Color(0xFF3E7CB1),
-    ),
-    const RecentAccount(
-      username: '@maya_google',
-      displayName: 'Maya Lin',
-      email: 'maya.lin@gmail.com',
-      provider: 'google',
-      avatarColor: Color(0xFF26A69A),
-    ),
-  ];
+  final List<RecentAccount> _recentAccounts = [];
 
   // Hidden Vault (dual-key: only hashed PIN stored; distinct real vs decoy keys)
   String? _vaultPinHash;
@@ -184,6 +169,25 @@ class AppViewModel extends ChangeNotifier {
       _repository.markAsRead(chatId);
     }
     notifyListeners();
+  }
+
+  ChatThread createNewChat({
+    required String title,
+    String handle = '',
+    bool isGroup = false,
+  }) {
+    final thread = _repository.createThread(
+      title: title,
+      handle: handle,
+      localUsername: _currentUsername.isEmpty ? '@me' : _currentUsername,
+      isGroup: isGroup,
+      isHiddenVault: _vaultState == VaultState.realUnlocked,
+      isDecoy: _vaultState == VaultState.decoyUnlocked,
+    );
+    _selectedChatId = thread.id;
+    _activeSection = AppSection.chats;
+    notifyListeners();
+    return thread;
   }
 
   void toggleInfoDrawer() {

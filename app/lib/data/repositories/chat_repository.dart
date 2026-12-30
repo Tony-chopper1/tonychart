@@ -121,6 +121,47 @@ class ChatRepository {
     list[idx] = list[idx].copyWith(mediaBlobId: blobId);
   }
 
+  /// Creates a new chat or group thread for the signed-in user.
+  ChatThread createThread({
+    required String title,
+    required String handle,
+    required String localUsername,
+    bool isGroup = false,
+    bool isHiddenVault = false,
+    bool isDecoy = false,
+  }) {
+    const colors = [
+      Color(0xFF3E7CB1),
+      Color(0xFF1F9D8F),
+      Color(0xFF7B61FF),
+      Color(0xFFE67E22),
+      Color(0xFF4CC38A),
+      Color(0xFF5D7698),
+    ];
+    final cleanHandle = handle.trim().isEmpty
+        ? '@${title.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '_')}'
+        : (handle.trim().startsWith('@') ? handle.trim() : '@${handle.trim()}');
+    final id = 'c_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(999)}';
+    final thread = ChatThread(
+      id: id,
+      title: title.trim(),
+      handle: cleanHandle,
+      avatarColor: colors[title.hashCode.abs() % colors.length],
+      isOnline: false,
+      isPinned: false,
+      isGroup: isGroup,
+      isHiddenVault: isHiddenVault,
+      isDecoy: isDecoy,
+      unreadCount: 0,
+      memberCount: isGroup ? 2 : null,
+      safetyFingerprint: _e2ee.safetyFingerprint(localUsername, cleanHandle),
+      description: isGroup ? 'Encrypted group chat' : 'End-to-end encrypted chat',
+    );
+    _threads.insert(0, thread);
+    _messagesByChat.putIfAbsent(id, () => []);
+    return thread;
+  }
+
   ChatMessage forwardMessage({
     required ChatMessage source,
     required String targetChatId,
