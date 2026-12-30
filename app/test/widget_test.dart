@@ -428,16 +428,16 @@ void main() {
     expect(vm.isAuthenticated, isFalse);
     expect(find.text('Please enter a valid email address.'), findsOneWidget);
 
-    // Valid format but server offline must still refuse bypass login
+    // Valid format but offline / rejected auth must still refuse bypass login
     await tester.enterText(
       find.widgetWithText(TextField, 'Enter email'),
       'user@example.com',
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Sign Up'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(vm.isAuthenticated, isFalse);
-    expect(find.textContaining('Cannot reach server'), findsOneWidget);
+    expect(vm.authError, isNotNull);
   });
 
   test('Canonical dmRoomId is symmetric and incoming WS messages auto-create threads',

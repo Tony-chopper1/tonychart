@@ -23,6 +23,8 @@ class SessionStorage {
   static const _kMediaItems = 'tc_media_items';
   static const _kShareLinks = 'tc_share_links';
   static const _kSelectedChatId = 'tc_selected_chat_id';
+  static const _kRestFirebaseSession = 'tc_rest_firebase_session';
+  static const _kCurrentUid = 'tc_current_uid';
 
   Future<Map<String, dynamic>> loadAll() async {
     final prefs = await SharedPreferences.getInstance();
@@ -45,6 +47,8 @@ class SessionStorage {
       'media_items': _decodeList(prefs.getString(_kMediaItems)),
       'share_links': _decodeList(prefs.getString(_kShareLinks)),
       'selected_chat_id': prefs.getString(_kSelectedChatId),
+      'rest_firebase_session': _decodeMapSingle(prefs.getString(_kRestFirebaseSession)),
+      'current_uid': prefs.getString(_kCurrentUid) ?? '',
     };
   }
 
@@ -63,6 +67,8 @@ class SessionStorage {
     required bool isDarkMode,
     required List<Map<String, dynamic>> recentAccounts,
     String? selectedChatId,
+    String? currentUid,
+    Map<String, dynamic>? restFirebaseSession,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kIsAuthenticated, isAuthenticated);
@@ -99,6 +105,19 @@ class SessionStorage {
     } else {
       await prefs.remove(_kSelectedChatId);
     }
+    if (currentUid != null && currentUid.isNotEmpty) {
+      await prefs.setString(_kCurrentUid, currentUid);
+    } else {
+      await prefs.remove(_kCurrentUid);
+    }
+    if (restFirebaseSession != null) {
+      await prefs.setString(
+        _kRestFirebaseSession,
+        jsonEncode(restFirebaseSession),
+      );
+    } else {
+      await prefs.remove(_kRestFirebaseSession);
+    }
   }
 
   Future<void> saveChats({
@@ -126,6 +145,15 @@ class SessionStorage {
       return decoded.whereType<Map<String, dynamic>>().toList();
     } catch (_) {
       return const [];
+    }
+  }
+
+  Map<String, dynamic>? _decodeMapSingle(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
     }
   }
 

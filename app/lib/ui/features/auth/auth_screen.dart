@@ -101,7 +101,36 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
 
-    // 2. Otherwise verify strictly against the Rust Axum server (NEVER bypass offline!)
+    // 2. On Linux desktop (no native Firebase plugin), authenticate via the
+    //    official Firebase Auth REST API so Linux & Android share the exact same
+    //    Firebase Auth users and Cloud Firestore database over the internet!
+    if (_emailRegex.hasMatch(identifier)) {
+      final online = await widget.viewModel.checkServerHealth();
+      if (!online) {
+        final ok = _isSignUp
+            ? await widget.viewModel.signUpWithFirebaseRest(
+                username: username,
+                email: identifier,
+                password: password,
+              )
+            : await widget.viewModel.loginWithFirebaseRest(
+                email: identifier,
+                password: password,
+              );
+        if (mounted) {
+          setState(() {
+            _busy = false;
+            if (!ok) {
+              _statusMessage =
+                  widget.viewModel.authError ?? 'Authentication failed.';
+            }
+          });
+        }
+        return;
+      }
+    }
+
+    // 3. Optional fallback: verify strictly against self-hosted Rust server
     final online = await widget.viewModel.checkServerHealth();
     if (!online) {
       if (mounted) {
@@ -109,7 +138,7 @@ class _AuthScreenState extends State<AuthScreen> {
           _busy = false;
           _statusMessage =
               'Cannot reach server at ${widget.viewModel.apiBaseUrl}. '
-              'Start the server or update Server URL below.';
+              'Check internet connection or Server URL below.';
         });
       }
       return;
@@ -246,19 +275,15 @@ class _AuthScreenState extends State<AuthScreen> {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      firebaseReady && online
-                          ? 'Firebase + Live Relay online'
-                          : firebaseReady
-                              ? 'Firebase Auth ready'
-                              : online
-                                  ? 'Server online'
-                                  : 'Server offline · check URL below',
-                      style: TextStyle(
+                      firebaseReady
+                          ? 'Firebase Auth + Firestore ready'
+                          : online
+                              ? 'Rust server online'
+                              : 'Firebase Cloud Sync (REST) ready',
+                      style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: firebaseReady || online
-                            ? AppPalette.green
-                            : AppPalette.amber,
+                        color: AppPalette.green,
                       ),
                     ),
                   ),

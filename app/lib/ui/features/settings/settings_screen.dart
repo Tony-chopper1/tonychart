@@ -347,14 +347,24 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   ListTile(
                     leading: SettingIconBadge(
-                      icon: Icons.dns_rounded,
-                      color: viewModel.wsConnected || viewModel.serverOnline
+                      icon: viewModel.isFirestoreConnected
+                          ? Icons.cloud_done_rounded
+                          : Icons.dns_rounded,
+                      color: viewModel.isFirestoreConnected ||
+                              viewModel.wsConnected ||
+                              viewModel.serverOnline
                           ? AppPalette.green
                           : AppPalette.orange,
                     ),
-                    title: const Text('Server URL'),
+                    title: Text(
+                      viewModel.isFirestoreConnected
+                          ? 'Cloud Database'
+                          : 'Server URL',
+                    ),
                     subtitle: Text(
-                      '${viewModel.apiBaseUrl} · ${viewModel.wsConnected ? 'Live' : viewModel.serverOnline ? 'Online' : 'Offline'}',
+                      viewModel.isFirestoreConnected
+                          ? 'Firebase Cloud Firestore · Real-time sync active'
+                          : '${viewModel.apiBaseUrl} · ${viewModel.wsConnected ? 'Live' : viewModel.serverOnline ? 'Online' : 'Offline'}',
                       style: TextStyle(fontSize: 12, color: c.textSubtle),
                     ),
                     trailing: Icon(

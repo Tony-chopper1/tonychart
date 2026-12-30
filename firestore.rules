@@ -1,0 +1,476 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — TonyChart (Firebase project: tonychart-app)
+// ===============================================================
+//
+// Collection: users/{handleNorm}
+// Document ID: handleNorm (normalized handle matching ^[a-z0-9_]{1,64}$)
+// Access: Authenticated profile lookup (read); owner-only create/update; no delete.
+//   NOTE: Contains `email` per current app lookup schema. Before broad launch,
+//   consider splitting `email` into a private `users_private/{uid}` collection.
+// Fields:
+//   - uid: string (required, immutable, 1..128 chars, must equal request.auth.uid)
+//   - username: string (required, 1..64 chars)
+//   - displayName: string (required, 0..100 chars)
+//   - email: string (required, 0..254 chars, empty or valid email format)
+//   - userIdCode: string (required, empty or ^TC-[0-9A-F]{4}-[0-9A-F]{4}$)
+//   - bio: string (required, 0..500 chars)
+//   - updatedAt: string (required, ISO 8601 date string, <= 40 chars)
+//
+// Collection: rooms/{roomId}
+// Document ID: roomId (e.g. dm:<a>:<b>, temp_<token>, snap_<token>, c_<id>)
+// Access: Participants can list/get/update; authenticated users may get
+//   temp_/snap_ rooms or non-existent dm: rooms. Self-join adds only caller's UID.
+//   Delete disallowed.
+// Fields:
+//   - participants: list of strings (required, <= 100 entries)
+//   - participantUids: list of strings (required, 1..100 entries)
+//   - isGroup: bool (required, immutable)
+//   - title: string (required, 0..120 chars)
+//   - lastMessageText: string (required, 0..2048 chars)
+//   - lastMessageAt: string (required, empty or ISO 8601 date string, <= 40 chars)
+//   - lastSender: string (required, 0..100 chars)
+//   - updatedAt: string (required, ISO 8601 date string, <= 40 chars)
+//
+// Collection: rooms/{roomId}/messages/{messageId}
+// Document ID: messageId (1..128 chars)
+// Access: Read by room participants (or temp_/snap_ rooms / non-existent dm: rooms).
+//   Create by sender matching auth UID. Immutable (no update/delete).
+// Fields:
+//   - id: string (required, 1..128 chars, must equal messageId)
+//   - roomId: string (required, 1..150 chars, must equal parent roomId)
+//   - senderUid: string (required, 1..128 chars, must equal request.auth.uid)
+//   - senderUsername: string (required, 1..64 chars)
+//   - ciphertext: string (required, 1..65536 chars)
+//   - kind: string (required, in ['text','image','sticker','gif','stego_image','file'])
+//   - isSilent: bool (required)
+//   - createdAt: string (required, ISO 8601 date string, <= 40 chars)
+//
+// Collection: media/{blobId}
+// Document ID: blobId (1..128 chars)
+// Access: Read if authenticated (client-encrypted blob; key stays in E2EE envelope).
+//   Create/delete by ownerUid only. No update.
+// Fields:
+//   - ownerUid: string (required, immutable, 1..128 chars, must equal request.auth.uid)
+//   - contentType: string (required, 1..100 chars, MIME type pattern)
+//   - totalChunks: int (required, 1..40)
+//   - sizeBytes: int (required, 1..12000000)
+//   - createdAt: string (required, ISO 8601 date string, <= 40 chars)
+//
+// Collection: media/{blobId}/chunks/{chunkIndex}
+// Document ID: chunkIndex (numeric string matching ^[0-9]{1,2}$)
+// Access: Read if authenticated. Create/delete only by parent media doc owner.
+//   No update.
+// Fields:
+//   - index: int (required, 0..39, must be < parent totalChunks)
+//   - data: string (required, 1..550000 chars)
+//
+// Collection: shares/{codeOrToken}
+// Document ID: codeOrToken (1..128 chars, short code TMP-XXXX-XXXX or token)
+// Access: Get if authenticated and not revoked (or creator). List only by creator.
+//   Create by creator with usesCount=0 and revoked=false. Update only by creator
+//   to revoke (false -> true) or by authenticated user incrementing usesCount by +1
+//   while not revoked and below maxUses. Delete only by creator.
+//   NOTE: Without a separate redemptions/{uid} tracking doc, usesCount increments
+//   are not bound per-UID; consider adding one before broad launch.
+// Fields:
+//   - token: string (required, immutable, 1..128 chars)
+//   - shortCode: string (required, immutable, empty or ^TMP-[A-Z0-9]{4}-[A-Z0-9]{4}$)
+//   - roomId: string (required, immutable, 1..150 chars)
+//   - chatTitle: string (required, immutable, 0..120 chars)
+//   - creatorUid: string (required, immutable, 1..128 chars, must equal auth.uid on create)
+//   - mode: string (required, immutable, in ['live_invite','read_only_snapshot'])
+//   - ciphertext: string|null (optional, immutable, <= 524288 chars)
+//   - maxUses: int|null (optional, immutable, 1..10000)
+//   - usesCount: int (required, 0..10000, must be 0 on create, +1 only on redeem)
+//   - revoked: bool (required, must be false on create, one-way false -> true)
+//   - expiresAt: string (required, immutable, ISO 8601 date string, <= 40 chars)
+//   - createdAt: string (required, immutable, ISO 8601 date string, <= 40 chars)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() <= 254 &&
+             email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+             dateStr.size() <= 40 &&
+             dateStr.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})?$');
+    }
+
+    function isValidHandle(handleNorm) {
+      return handleNorm is string &&
+             handleNorm.matches('^[a-z0-9_]{1,64}$');
+    }
+
+    function isTempRoomId(roomId) {
+      return roomId is string &&
+             roomId.matches('^(temp_|snap_).+');
+    }
+
+    function isDmRoomId(roomId) {
+      return roomId is string &&
+             roomId.size() <= 150 &&
+             roomId.matches('^dm:[a-z0-9_]+:[a-z0-9_]+$');
+    }
+
+    function isValidMimeType(contentType) {
+      return contentType is string &&
+             contentType.size() >= 1 &&
+             contentType.size() <= 100 &&
+             contentType.matches('^[a-zA-Z0-9.+_-]+/[a-zA-Z0-9.+_-]+$');
+    }
+
+    function isValidUserIdCode(code) {
+      return code is string &&
+             (code == '' || code.matches('^TC-[0-9A-F]{4}-[0-9A-F]{4}$'));
+    }
+
+    function isValidShortShareCode(code) {
+      return code is string &&
+             code.size() <= 32 &&
+             (code == '' || code.matches('^TMP-[A-Z0-9]{4}-[A-Z0-9]{4}$'));
+    }
+
+    function roomDocPath(roomId) {
+      return /databases/$(database)/documents/rooms/$(roomId);
+    }
+
+    function mediaDocPath(blobId) {
+      return /databases/$(database)/documents/media/$(blobId);
+    }
+
+    // ===============================================================
+    // Domain Validators (invoked in both create and update)
+    // ===============================================================
+
+    function isValidUserProfile(data) {
+      let fields = [
+        'uid',
+        'username',
+        'displayName',
+        'email',
+        'userIdCode',
+        'bio',
+        'updatedAt'
+      ];
+      return hasRequiredFields(fields) &&
+             hasOnlyAllowedFields(fields) &&
+             data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.username is string && data.username.size() >= 1 && data.username.size() <= 64 &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() <= 254 && (data.email == '' || isValidEmail(data.email)) &&
+             isValidUserIdCode(data.userIdCode) &&
+             data.bio is string && data.bio.size() <= 500 &&
+             isValidDateString(data.updatedAt);
+    }
+
+    function isValidRoom(data) {
+      let fields = [
+        'participants',
+        'participantUids',
+        'isGroup',
+        'title',
+        'lastMessageText',
+        'lastMessageAt',
+        'lastSender',
+        'updatedAt'
+      ];
+      return hasRequiredFields(fields) &&
+             hasOnlyAllowedFields(fields) &&
+             data.participants is list &&
+             data.participants.size() <= 100 &&
+             (data.participants.size() == 0 || (data.participants[0] is string && data.participants[0].size() <= 64)) &&
+             data.participantUids is list &&
+             data.participantUids.size() >= 1 &&
+             data.participantUids.size() <= 100 &&
+             data.participantUids[0] is string &&
+             data.participantUids[0].size() >= 1 &&
+             data.participantUids[0].size() <= 128 &&
+             data.isGroup is bool &&
+             data.title is string && data.title.size() <= 120 &&
+             data.lastMessageText is string && data.lastMessageText.size() <= 2048 &&
+             data.lastMessageAt is string && (data.lastMessageAt == '' || isValidDateString(data.lastMessageAt)) &&
+             data.lastSender is string && data.lastSender.size() <= 100 &&
+             isValidDateString(data.updatedAt);
+    }
+
+    function isSelfJoinRoomUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return !(request.auth.uid in resource.data.participantUids) &&
+             changed.hasOnly(['participantUids', 'participants', 'updatedAt']) &&
+             request.resource.data.participantUids.hasAll(resource.data.participantUids) &&
+             request.resource.data.participantUids.size() == resource.data.participantUids.size() + 1 &&
+             request.auth.uid in request.resource.data.participantUids &&
+             request.resource.data.participants.hasAll(resource.data.participants) &&
+             request.resource.data.participants.size() <= resource.data.participants.size() + 1;
+    }
+
+    function isValidMessage(data, roomId, messageId) {
+      let fields = [
+        'id',
+        'roomId',
+        'senderUid',
+        'senderUsername',
+        'ciphertext',
+        'kind',
+        'isSilent',
+        'createdAt'
+      ];
+      let validKinds = ['text', 'image', 'sticker', 'gif', 'stego_image', 'file'];
+      return hasRequiredFields(fields) &&
+             hasOnlyAllowedFields(fields) &&
+             data.id is string && data.id.size() >= 1 && data.id.size() <= 128 && data.id == messageId &&
+             data.roomId is string && data.roomId.size() >= 1 && data.roomId.size() <= 150 && data.roomId == roomId &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.senderUsername is string && data.senderUsername.size() >= 1 && data.senderUsername.size() <= 64 &&
+             data.ciphertext is string && data.ciphertext.size() >= 1 && data.ciphertext.size() <= 65536 &&
+             data.kind is string && data.kind in validKinds &&
+             data.isSilent is bool &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidMediaMeta(data) {
+      let fields = [
+        'ownerUid',
+        'contentType',
+        'totalChunks',
+        'sizeBytes',
+        'createdAt'
+      ];
+      return hasRequiredFields(fields) &&
+             hasOnlyAllowedFields(fields) &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             isValidMimeType(data.contentType) &&
+             data.totalChunks is int && data.totalChunks >= 1 && data.totalChunks <= 40 &&
+             data.sizeBytes is int && data.sizeBytes >= 1 && data.sizeBytes <= 12000000 &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidMediaChunk(data) {
+      let fields = ['index', 'data'];
+      return hasRequiredFields(fields) &&
+             hasOnlyAllowedFields(fields) &&
+             data.index is int && data.index >= 0 && data.index < 40 &&
+             data.data is string && data.data.size() >= 1 && data.data.size() <= 550000;
+    }
+
+    function isParentMediaOwnerForCreate(blobId, chunkIndexInt) {
+      return (exists(mediaDocPath(blobId)) &&
+              get(mediaDocPath(blobId)).data.ownerUid == request.auth.uid &&
+              chunkIndexInt < get(mediaDocPath(blobId)).data.totalChunks) ||
+             (existsAfter(mediaDocPath(blobId)) &&
+              getAfter(mediaDocPath(blobId)).data.ownerUid == request.auth.uid &&
+              chunkIndexInt < getAfter(mediaDocPath(blobId)).data.totalChunks);
+    }
+
+    function isParentMediaOwner(blobId) {
+      return exists(mediaDocPath(blobId)) &&
+             get(mediaDocPath(blobId)).data.ownerUid == request.auth.uid;
+    }
+
+    function isValidShare(data) {
+      let requiredFields = [
+        'token',
+        'shortCode',
+        'roomId',
+        'chatTitle',
+        'creatorUid',
+        'mode',
+        'usesCount',
+        'revoked',
+        'expiresAt',
+        'createdAt'
+      ];
+      let allowedFields = [
+        'token',
+        'shortCode',
+        'roomId',
+        'chatTitle',
+        'creatorUid',
+        'mode',
+        'ciphertext',
+        'maxUses',
+        'usesCount',
+        'revoked',
+        'expiresAt',
+        'createdAt'
+      ];
+      return hasRequiredFields(requiredFields) &&
+             hasOnlyAllowedFields(allowedFields) &&
+             data.token is string && data.token.size() >= 1 && data.token.size() <= 128 &&
+             isValidShortShareCode(data.shortCode) &&
+             data.roomId is string && data.roomId.size() >= 1 && data.roomId.size() <= 150 &&
+             data.chatTitle is string && data.chatTitle.size() <= 120 &&
+             data.creatorUid is string && data.creatorUid.size() >= 1 && data.creatorUid.size() <= 128 &&
+             data.mode is string && data.mode in ['live_invite', 'read_only_snapshot'] &&
+             (!('ciphertext' in data) || data.ciphertext == null || (data.ciphertext is string && data.ciphertext.size() <= 524288)) &&
+             (!('maxUses' in data) || data.maxUses == null || (data.maxUses is int && data.maxUses >= 1 && data.maxUses <= 10000)) &&
+             data.usesCount is int && data.usesCount >= 0 && data.usesCount <= 10000 &&
+             data.revoked is bool &&
+             isValidDateString(data.expiresAt) &&
+             isValidDateString(data.createdAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. User profiles keyed by normalized handle for friend lookup
+    match /users/{handleNorm} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                       isValidHandle(handleNorm) &&
+                       isValidUserProfile(request.resource.data) &&
+                       request.resource.data.uid == request.auth.uid;
+      allow update: if isAuthenticated() &&
+                       isValidHandle(handleNorm) &&
+                       resource.data.uid == request.auth.uid &&
+                       request.resource.data.uid == request.auth.uid &&
+                       areImmutableFieldsUnchanged(['uid']) &&
+                       isValidUserProfile(request.resource.data);
+      allow delete: if false;
+    }
+
+    // 2. Chat rooms (1-on-1 DMs, groups, temporary rooms, snapshots)
+    match /rooms/{roomId} {
+      allow list: if isAuthenticated() &&
+                     request.auth.uid in resource.data.participantUids;
+      allow get: if isAuthenticated() && (
+                   (resource != null && request.auth.uid in resource.data.participantUids) ||
+                   isTempRoomId(roomId) ||
+                   (resource == null && isDmRoomId(roomId))
+                 );
+      allow create: if isAuthenticated() &&
+                       roomId.size() >= 1 && roomId.size() <= 150 &&
+                       isValidRoom(request.resource.data) &&
+                       request.auth.uid in request.resource.data.participantUids;
+      allow update: if isAuthenticated() &&
+                       roomId.size() >= 1 && roomId.size() <= 150 &&
+                       isValidRoom(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['isGroup']) && (
+                         (request.auth.uid in resource.data.participantUids) ||
+                         isSelfJoinRoomUpdate()
+                       );
+      allow delete: if false;
+
+      // 3. Immutable E2EE messages subcollection
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() && (
+                      isTempRoomId(roomId) ||
+                      (exists(roomDocPath(roomId))
+                        ? (request.auth.uid in get(roomDocPath(roomId)).data.participantUids)
+                        : isDmRoomId(roomId))
+                    );
+        allow create: if isAuthenticated() &&
+                         isValidMessage(request.resource.data, roomId, messageId) &&
+                         request.resource.data.senderUid == request.auth.uid && (
+                           isTempRoomId(roomId) ||
+                           (exists(roomDocPath(roomId))
+                             ? (request.auth.uid in get(roomDocPath(roomId)).data.participantUids)
+                             : (isDmRoomId(roomId) ||
+                                (existsAfter(roomDocPath(roomId)) &&
+                                 request.auth.uid in getAfter(roomDocPath(roomId)).data.participantUids)))
+                         );
+        allow update, delete: if false;
+      }
+    }
+
+    // 4. Chunked client-encrypted media blobs
+    match /media/{blobId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                       blobId.size() >= 1 && blobId.size() <= 128 &&
+                       isValidMediaMeta(request.resource.data) &&
+                       request.resource.data.ownerUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAuthenticated() &&
+                       resource.data.ownerUid == request.auth.uid;
+
+      match /chunks/{chunkIndex} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() &&
+                         chunkIndex.matches('^[0-9]{1,2}$') &&
+                         isValidMediaChunk(request.resource.data) &&
+                         isParentMediaOwnerForCreate(blobId, request.resource.data.index);
+        allow update: if false;
+        allow delete: if isAuthenticated() &&
+                         isParentMediaOwner(blobId);
+      }
+    }
+
+    // 5. Temporary share links / short codes (TMP-XXXX-XXXX) and tokens
+    match /shares/{codeOrToken} {
+      allow get: if isAuthenticated() &&
+                    (resource.data.revoked == false ||
+                     resource.data.creatorUid == request.auth.uid);
+      allow list: if isAuthenticated() &&
+                     resource.data.creatorUid == request.auth.uid;
+      allow create: if isAuthenticated() &&
+                       codeOrToken.size() >= 1 && codeOrToken.size() <= 128 &&
+                       isValidShare(request.resource.data) &&
+                       request.resource.data.creatorUid == request.auth.uid &&
+                       request.resource.data.usesCount == 0 &&
+                       request.resource.data.revoked == false;
+      allow update: if isAuthenticated() &&
+                       isValidShare(request.resource.data) &&
+                       areImmutableFieldsUnchanged([
+                         'token',
+                         'shortCode',
+                         'roomId',
+                         'chatTitle',
+                         'creatorUid',
+                         'mode',
+                         'ciphertext',
+                         'maxUses',
+                         'expiresAt',
+                         'createdAt'
+                       ]) && (
+                         // Creator revoking an active share (one-way transition)
+                         (resource.data.creatorUid == request.auth.uid &&
+                          resource.data.revoked == false &&
+                          request.resource.data.revoked == true &&
+                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked'])) ||
+                         // Redemption: increment usesCount by exactly +1 while active and under maxUses
+                         (resource.data.revoked == false &&
+                          (!('maxUses' in resource.data) || resource.data.maxUses == null || resource.data.usesCount < resource.data.maxUses) &&
+                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usesCount']) &&
+                          request.resource.data.usesCount == resource.data.usesCount + 1)
+                       );
+      allow delete: if isAuthenticated() &&
+                       resource.data.creatorUid == request.auth.uid;
+    }
+
+    // Default deny fallback
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
