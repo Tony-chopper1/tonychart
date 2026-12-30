@@ -277,6 +277,9 @@ class ShareLinkRecord {
     required this.mode,
     required this.url,
     required this.expiresAt,
+    this.shortCode = '',
+    this.chatTitle = '',
+    this.fragmentKey,
     this.maxUses,
   });
 
@@ -285,7 +288,40 @@ class ShareLinkRecord {
   final ShareMode mode;
   final String url;
   final DateTime expiresAt;
+  final String shortCode;
+  final String chatTitle;
+  final String? fragmentKey;
   final int? maxUses;
+
+  bool get isExpired => DateTime.now().isAfter(expiresAt);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'chatId': chatId,
+        'mode': mode.name,
+        'url': url,
+        'expiresAt': expiresAt.toIso8601String(),
+        'shortCode': shortCode,
+        'chatTitle': chatTitle,
+        'fragmentKey': fragmentKey,
+        'maxUses': maxUses,
+      };
+
+  static ShareLinkRecord fromJson(Map<String, dynamic> json) => ShareLinkRecord(
+        id: json['id'] as String,
+        chatId: (json['chatId'] as String?) ?? '',
+        mode: ShareMode.values.firstWhere(
+          (e) => e.name == json['mode'],
+          orElse: () => ShareMode.liveInvite,
+        ),
+        url: (json['url'] as String?) ?? '',
+        expiresAt: DateTime.tryParse((json['expiresAt'] as String?) ?? '') ??
+            DateTime.now(),
+        shortCode: (json['shortCode'] as String?) ?? '',
+        chatTitle: (json['chatTitle'] as String?) ?? '',
+        fragmentKey: json['fragmentKey'] as String?,
+        maxUses: json['maxUses'] as int?,
+      );
 }
 
 @immutable

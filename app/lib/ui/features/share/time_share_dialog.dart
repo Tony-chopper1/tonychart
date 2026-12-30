@@ -192,6 +192,67 @@ class _TimeShareDialogState extends State<TimeShareDialog> {
               ],
               if (_generated != null) ...[
                 const SizedBox(height: 14),
+                if (_mode != ShareMode.disappearingTimer &&
+                    _generated!.shortCode.isNotEmpty) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.inputFill,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          'CODE',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                            color: c.textSubtle,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: SelectableText(
+                            _generated!.shortCode,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.0,
+                              color: c.accent,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Copy code',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () {
+                            Clipboard.setData(
+                              ClipboardData(text: _generated!.shortCode),
+                            );
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Short code copied'),
+                                duration: Duration(seconds: 1),
+                              ),
+                            );
+                          },
+                          icon: Icon(
+                            Icons.copy_rounded,
+                            size: 18,
+                            color: c.accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
@@ -215,7 +276,7 @@ class _TimeShareDialogState extends State<TimeShareDialog> {
                       ),
                       if (_mode != ShareMode.disappearingTimer)
                         IconButton(
-                          tooltip: 'Copy',
+                          tooltip: 'Copy link',
                           onPressed: () {
                             Clipboard.setData(
                               ClipboardData(text: _generated!.url),
@@ -227,7 +288,7 @@ class _TimeShareDialogState extends State<TimeShareDialog> {
                               ),
                             );
                           },
-                          icon: Icon(Icons.copy_rounded, size: 18, color: c.accent),
+                          icon: Icon(Icons.link_rounded, size: 18, color: c.accent),
                         ),
                     ],
                   ),
@@ -304,7 +365,7 @@ class _TimeShareDialogState extends State<TimeShareDialog> {
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  '${link.mode == ShareMode.readOnlySnapshot ? 'Snapshot' : 'Invite'} · ${_formatRemaining(link.expiresAt)}',
+                                  '${link.shortCode.isNotEmpty ? '${link.shortCode} · ' : ''}${link.mode == ShareMode.readOnlySnapshot ? 'Snapshot' : 'Invite'} · ${_formatRemaining(link.expiresAt)}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
