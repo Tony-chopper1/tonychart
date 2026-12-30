@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use crate::{auth::AuthUser, error::AppError, state::AppState};
 
-const MAX_BLOB_B64_LEN: usize = 5 * 1024 * 1024; // ~3.75 MiB raw encrypted payload
+const MAX_BLOB_B64_LEN: usize = 10 * 1024 * 1024; // ~7.5 MiB raw encrypted payload
 
 #[derive(Debug, Deserialize)]
 pub struct UploadMediaRequest {

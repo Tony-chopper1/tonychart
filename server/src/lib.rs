@@ -12,6 +12,7 @@ pub mod state;
 pub mod ws;
 
 use axum::{
+    extract::DefaultBodyLimit,
     routing::{delete, get, patch, post},
     Json, Router,
 };
@@ -33,6 +34,7 @@ pub fn build_app(state: AppState) -> Router {
         .route("/api/health", get(health))
         .route("/api/auth/register", post(auth::register))
         .route("/api/auth/login", post(auth::login))
+        .route("/api/auth/firebase", post(auth::firebase_exchange))
         .route("/api/auth/me", get(auth::me))
         .route("/api/auth/profile", patch(auth::update_profile))
         .route("/api/pairing/create", post(pairing::create_pairing))
@@ -40,7 +42,10 @@ pub fn build_app(state: AppState) -> Router {
         .route("/api/pairing/approve", post(pairing::approve_pairing))
         .route("/api/devices", get(devices::list_devices))
         .route("/api/devices/{id}", delete(devices::delete_device))
-        .route("/api/messages/{chat_id}", get(messages::list_messages))
+        .route(
+            "/api/messages/{chat_id}",
+            get(messages::list_messages).post(messages::send_message),
+        )
         .route("/api/messages/schedule", post(scheduled::schedule_message))
         .route("/api/messages/scheduled", get(scheduled::list_scheduled))
         .route("/api/messages/scheduled/{id}", delete(scheduled::cancel_scheduled))
@@ -52,6 +57,7 @@ pub fn build_app(state: AppState) -> Router {
         .route("/api/gifs/search", get(media::search_gifs))
         .route("/api/stickers/packs", get(media::list_sticker_packs))
         .route("/api/ws", get(ws::ws_handler))
+        .layer(DefaultBodyLimit::max(12 * 1024 * 1024))
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
         .with_state(state)

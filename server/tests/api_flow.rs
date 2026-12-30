@@ -585,3 +585,183 @@ async fn scheduled_and_silent_delivery_engine_promotes_due_messages() {
     assert_eq!(list[0]["ciphertext"], "silent_sched_payload");
     assert_eq!(list[0]["is_silent"], true);
 }
+
+#[tokio::test]
+async fn firebase_exchange_and_two_way_text_and_image_messaging() {
+    let pool = db::connect_and_migrate("sqlite::memory:")
+        .await
+        .expect("in-memory sqlite failed");
+    let state = AppState::new(pool, "test-jwt-secret-dm".to_string());
+    let mut rx = state.events.subscribe();
+    let app = build_app(state);
+
+    // 1. Desktop user registers with email
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/register")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({
+                        "username": "desktop_user",
+                        "email": "desktop@example.com",
+                        "password": "strongpassword123",
+                        "platform": "Linux Desktop"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let desktop_token = json_body(res).await["token"].as_str().unwrap().to_string();
+
+    // 2. Android Firebase user exchanges identity for a relay JWT
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/firebase")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({
+                        "uid": "fb_uid_12345",
+                        "email": "android@example.com",
+                        "username": "android_user",
+                        "display_name": "Android User",
+                        "platform": "Android"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let mobile_body = json_body(res).await;
+    assert_eq!(mobile_body["user"]["username"], "@android_user");
+    let mobile_token = mobile_body["token"].as_str().unwrap().to_string();
+
+    // 3. Desktop sends text message to canonical DM room
+    let room = "dm:android_user:desktop_user";
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(format!("/api/messages/{room}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::AUTHORIZATION, format!("Bearer {desktop_token}"))
+                .body(Body::from(
+                    json!({
+                        "ciphertext": "Hello from Linux!",
+                        "kind": "text"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let sent = json_body(res).await;
+    assert_eq!(sent["sender_username"], "@desktop_user");
+    assert!(!sent["sender_id"].as_str().unwrap().is_empty());
+
+    // Confirm instant WS broadcast fired
+    let ev = rx.try_recv().expect("expected WsEvent::Message broadcast");
+    match ev {
+        tonychart_server::state::WsEvent::Message { chat_id, ciphertext, .. } => {
+            assert_eq!(chat_id, room);
+            assert_eq!(ciphertext, "Hello from Linux!");
+        }
+        other => panic!("unexpected event: {other:?}"),
+    }
+
+    // 4. Mobile uploads encrypted image blob and sends image message
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/media")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::AUTHORIZATION, format!("Bearer {mobile_token}"))
+                .body(Body::from(
+                    json!({
+                        "content_type": "image/png",
+                        "ciphertext_b64": "aGVsbG8gaW1hZ2U="
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let blob_id = json_body(res).await["blob_id"].as_str().unwrap().to_string();
+
+    let img_payload = json!({
+        "v": 1,
+        "name": "photo.png",
+        "meta": "12 KB · Photo",
+        "blob_id": blob_id,
+        "caption": "Check this out"
+    })
+    .to_string();
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(format!("/api/messages/{room}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::AUTHORIZATION, format!("Bearer {mobile_token}"))
+                .body(Body::from(
+                    json!({
+                        "ciphertext": img_payload,
+                        "kind": "image"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+
+    // 5. Desktop fetches DM history and downloads Android's uploaded image blob
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/messages/{room}"))
+                .header(header::AUTHORIZATION, format!("Bearer {desktop_token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let history = json_body(res).await;
+    let list = history.as_array().unwrap();
+    assert_eq!(list.len(), 2);
+    assert_eq!(list[1]["kind"], "image");
+
+    let res = app
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/media/{blob_id}"))
+                .header(header::AUTHORIZATION, format!("Bearer {desktop_token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(json_body(res).await["ciphertext_b64"], "aGVsbG8gaW1hZ2U=");
+}
