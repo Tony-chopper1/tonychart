@@ -39,29 +39,6 @@ Unlike conventional messengers, TonyChart **never requires a phone number**. Eve
 
 # Screenshots
 
-## Mobile — Dark OLED Glass and Crystal Light Glass
-
-<table>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/mobile_dark_chats.jpg" width="210" alt="Mobile Dark Chats" /><br />
-      <sub><b>Dark OLED Home</b><br />Floating glass cards and bottom capsule</sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/mobile_dark_groups.jpg" width="210" alt="Mobile Dark Groups" /><br />
-      <sub><b>Groups Filter</b><br />Elastic liquid pill switcher</sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/mobile_dark_chat.jpg" width="210" alt="Mobile Dark Chat" /><br />
-      <sub><b>Dark Chat and Hidden Features</b><br />Top wave outlines, silent and stego bubble</sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/mobile_light_chat.jpg" width="210" alt="Mobile Light Chat" /><br />
-      <sub><b>Crystal-Water Light Mode</b><br />Overlapping reaction pills and watermark</sub>
-    </td>
-  </tr>
-</table>
-
 ## Mobile — Auth, QR Hub, and Privacy Settings
 
 <table>
@@ -96,6 +73,29 @@ Unlike conventional messengers, TonyChart **never requires a phone number**. Eve
     <td align="center">
       <img src="docs/screenshots/mobile_stego_bubble.jpg" width="230" alt="Mobile Encrypted Steganography Bubble" /><br />
       <sub><b>Hidden Image Payload</b><br />Tap-to-decode encrypted LSB steganography bubble</sub>
+    </td>
+  </tr>
+</table>
+
+## Mobile — Dark OLED Glass and Crystal Light Glass
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/mobile_dark_chats.jpg" width="210" alt="Mobile Dark Chats" /><br />
+      <sub><b>Dark OLED Home</b><br />Floating glass cards and bottom capsule</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/mobile_dark_groups.jpg" width="210" alt="Mobile Dark Groups" /><br />
+      <sub><b>Groups Filter</b><br />Elastic liquid pill switcher</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/mobile_dark_chat.jpg" width="210" alt="Mobile Dark Chat" /><br />
+      <sub><b>Dark Chat and Hidden Features</b><br />Top wave outlines, silent and stego bubble</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/mobile_light_chat.jpg" width="210" alt="Mobile Light Chat" /><br />
+      <sub><b>Crystal-Water Light Mode</b><br />Overlapping reaction pills and watermark</sub>
     </td>
   </tr>
 </table>
