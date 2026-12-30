@@ -31,7 +31,7 @@
 
 # What Is TonyChart
 
-**TonyChart** is a charting application , **end-to-end encrypted (E2EE)** messaging application engineered from the ground up for **privacy, speed, and refined visual design**. It runs across **Android, iOS, Linux, Windows, and macOS** from a single Flutter codebase backed by a **Rust Axum relay server** and a dedicated **Rust cryptographic core**.
+**TonyChart** is an **end-to-end encrypted (E2EE)** cross-platform messaging application engineered from the ground up for **privacy, speed, and refined visual design**. It runs across **Android, iOS, Linux, Windows, and macOS** from a single Flutter codebase backed by **Firebase Cloud Firestore** (with an optional self-hosted **Rust Axum relay server**) and a dedicated **Rust cryptographic core**.
 
 Unlike conventional messengers, TonyChart **never requires a phone number**. Every user signs in with **Google / Email (Firebase Auth)** or a **username + password + 12-word recovery key**, receives a permanent unique **`TC-XXXX-XXXX` Contact ID**, and can share chats via **time-limited encrypted links** where the decryption key never touches the server.
 
