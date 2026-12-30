@@ -81,6 +81,31 @@ Unlike conventional messengers, TonyChart **never requires a phone number**. Eve
   </tr>
 </table>
 
+## Desktop — Dark Mode, Light Mode, Sharing, and Blurred QR
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/desktop_dark_chat.jpg" alt="Desktop Dark Mode" /><br />
+      <sub><b>Desktop Dark OLED Glass</b> — 3-pane layout, outline top waves, and watermark</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/desktop_light_chat.jpg" alt="Desktop Light Mode" /><br />
+      <sub><b>Desktop Crystal-Water Light Mode</b> — Soft sea-mist backdrop and crisp bubbles</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/desktop_time_share.jpg" alt="Time-Based Chat Sharing" /><br />
+      <sub><b>Time-Based Encrypted Sharing</b> — <code>#key=</code> snapshot links, TTL, and one-click Revoke</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/desktop_qr_blurred.jpg" alt="Share Contact QR (Blurred)" /><br />
+      <sub><b>Share Contact QR (Blurred)</b> — Unique <code>TC-XXXX-XXXX</code> ID and scannable link</sub>
+    </td>
+  </tr>
+</table>
+
 ## Desktop Media Library and Privacy Blur
 
 <table>
