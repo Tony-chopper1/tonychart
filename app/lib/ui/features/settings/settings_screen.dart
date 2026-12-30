@@ -1,4 +1,6 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:tonychart/ui/core/app_theme.dart';
 import 'package:tonychart/ui/core/app_view_model.dart';
 import 'package:tonychart/ui/core/shared_widgets.dart';
@@ -8,6 +10,33 @@ class SettingsScreen extends StatelessWidget {
 
   final AppViewModel viewModel;
   final VoidCallback? onBack;
+
+  Future<void> _pickProfilePhoto(BuildContext context) async {
+    const typeGroup = XTypeGroup(
+      label: 'Images',
+      extensions: <String>['jpg', 'jpeg', 'png', 'webp', 'gif'],
+    );
+    try {
+      final file = await openFile(acceptedTypeGroups: const [typeGroup]);
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      viewModel.setProfileImage(bytes);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Profile photo updated'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to pick image on this device')),
+        );
+      }
+    }
+  }
 
   Future<void> _showEditProfileDialog(BuildContext context) async {
     final c = TonyColors.of(context);
@@ -20,87 +49,132 @@ class SettingsScreen extends StatelessWidget {
 
     await showDialog<void>(
       context: context,
-      builder: (context) => Dialog(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: Padding(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Edit Profile',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: c.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: nameController,
-                  decoration: InputDecoration(
-                    labelText: 'Display name',
-                    filled: true,
-                    fillColor: c.inputFill,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Edit Profile',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: handleController,
-                  decoration: InputDecoration(
-                    labelText: 'Username',
-                    prefixText: '@',
-                    filled: true,
-                    fillColor: c.inputFill,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      UserAvatar(
+                        name: nameController.text.isNotEmpty
+                            ? nameController.text
+                            : viewModel.currentUsername,
+                        color: AppPalette.blueLight,
+                        radius: 28,
+                        imageBytes: viewModel.currentAvatarBytes,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                await _pickProfilePhoto(dialogCtx);
+                                if (dialogCtx.mounted) {
+                                  setDialogState(() {});
+                                }
+                              },
+                              icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                              label: const Text('Change photo'),
+                            ),
+                            if (viewModel.currentAvatarBytes != null)
+                              TextButton(
+                                onPressed: () {
+                                  viewModel.setProfileImage(null);
+                                  setDialogState(() {});
+                                },
+                                child: const Text(
+                                  'Remove',
+                                  style: TextStyle(color: AppPalette.red),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: nameController,
+                    decoration: InputDecoration(
+                      labelText: 'Display name',
+                      filled: true,
+                      fillColor: c.inputFill,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: bioController,
-                  maxLines: 2,
-                  decoration: InputDecoration(
-                    labelText: 'Bio',
-                    filled: true,
-                    fillColor: c.inputFill,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: handleController,
+                    decoration: InputDecoration(
+                      labelText: 'Username',
+                      prefixText: '@',
+                      filled: true,
+                      fillColor: c.inputFill,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Cancel'),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: bioController,
+                    maxLines: 2,
+                    decoration: InputDecoration(
+                      labelText: 'Bio',
+                      filled: true,
+                      fillColor: c.inputFill,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: () {
-                        viewModel.updateProfile(
-                          displayName: nameController.text,
-                          username: handleController.text,
-                          bio: bioController.text,
-                        );
-                        Navigator.pop(context);
-                      },
-                      child: const Text('Save'),
-                    ),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogCtx),
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: () {
+                          viewModel.updateProfile(
+                            displayName: nameController.text,
+                            username: handleController.text,
+                            bio: bioController.text,
+                          );
+                          Navigator.pop(dialogCtx);
+                        },
+                        child: const Text('Save'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -208,7 +282,7 @@ class SettingsScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              // Account header card with pencil edit button
+              // Account header card with editable avatar & pencil edit button
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -217,10 +291,38 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    UserAvatar(
-                      name: viewModel.currentDisplayName,
-                      color: AppPalette.blueLight,
-                      radius: 28,
+                    GestureDetector(
+                      onTap: () => _pickProfilePhoto(context),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          UserAvatar(
+                            name: viewModel.currentDisplayName.isNotEmpty
+                                ? viewModel.currentDisplayName
+                                : viewModel.currentUsername,
+                            color: AppPalette.blueLight,
+                            radius: 28,
+                            imageBytes: viewModel.currentAvatarBytes,
+                          ),
+                          Positioned(
+                            right: -2,
+                            bottom: -2,
+                            child: Container(
+                              width: 22,
+                              height: 22,
+                              decoration: BoxDecoration(
+                                color: c.accent,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.camera_alt_rounded,
+                                size: 12.5,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -242,6 +344,40 @@ class SettingsScreen extends StatelessWidget {
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
                               color: c.accent,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          GestureDetector(
+                            onTap: () {
+                              Clipboard.setData(
+                                ClipboardData(text: viewModel.currentUserIdCode),
+                              );
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Unique ID code copied'),
+                                  duration: Duration(seconds: 1),
+                                ),
+                              );
+                            },
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'ID: ${viewModel.currentUserIdCode}',
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textSubtle,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.copy_rounded,
+                                  size: 12.5,
+                                  color: c.textSubtle,
+                                ),
+                              ],
                             ),
                           ),
                           if (viewModel.currentBio.isNotEmpty) ...[

@@ -287,4 +287,64 @@ void main() {
     final mediaImages = vm.mediaItemsFor(MediaCategory.images);
     expect(mediaImages.any((m) => m.title == 'vacation.png'), isTrue);
   });
+
+  test('Unique ID codes and contact QR payloads add contacts with name', () {
+    final e2ee = E2eeService();
+    final idA = e2ee.generateUserIdCode('@alice');
+    final idA2 = e2ee.generateUserIdCode('alice');
+    final idB = e2ee.generateUserIdCode('@bob');
+    expect(idA, matches(RegExp(r'^TC-[0-9A-F]{4}-[0-9A-F]{4}$')));
+    expect(idA, idA2);
+    expect(idA, isNot(idB));
+
+    final qr = e2ee.buildContactQrPayload(
+      displayName: 'Alice Wonder',
+      username: '@alice',
+      userIdCode: idA,
+    );
+    final vm = AppViewModel()..signIn('bob');
+    final added = vm.addContactFromQrOrId(qr);
+    expect(added, isNotNull);
+    expect(added!.title, 'Alice Wonder');
+    expect(added.handle, '@alice');
+
+    // Also works with bare unique ID code
+    final byCode = vm.addContactFromQrOrId(idB);
+    expect(byCode, isNotNull);
+    expect(byCode!.title, idB);
+  });
+
+  testWidgets('QR section shows Scanner, My QR, and Share Contact tabs',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final vm = AppViewModel()..signIn('pavan', displayName: 'Pavan');
+    await tester.pumpWidget(TonyChartApp(viewModel: vm));
+
+    await tester.tap(find.text('QR'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Scanner'), findsOneWidget);
+    expect(find.text('My QR'), findsOneWidget);
+    expect(find.text('Share Contact'), findsOneWidget);
+
+    await tester.tap(find.text('Share Contact'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Unique ID Code'), findsOneWidget);
+    expect(find.text(vm.currentUserIdCode), findsOneWidget);
+  });
+
+  test('Profile photo can be set and removed cleanly', () {
+    final vm = AppViewModel()..signIn('pavan', displayName: 'Pavan');
+    expect(vm.currentAvatarBytes, isNull);
+
+    final sample = Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]);
+    vm.setProfileImage(sample);
+    expect(vm.currentAvatarBytes, sample);
+
+    vm.setProfileImage(null);
+    expect(vm.currentAvatarBytes, isNull);
+  });
 }
