@@ -26,6 +26,7 @@ pub struct CreateShareRequest {
 #[derive(Debug, Serialize)]
 pub struct ShareRecord {
     pub token: String,
+    pub short_code: String,
     pub chat_id: String,
     pub mode: String,
     pub max_uses: Option<i64>,
@@ -54,6 +55,18 @@ fn generate_share_token() -> String {
         .take(18)
         .map(char::from)
         .collect()
+}
+
+fn generate_short_code() -> String {
+    const ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let mut rng = rand::thread_rng();
+    let p1: String = (0..4)
+        .map(|_| ALPHABET[rng.gen_range(0..ALPHABET.len())] as char)
+        .collect();
+    let p2: String = (0..4)
+        .map(|_| ALPHABET[rng.gen_range(0..ALPHABET.len())] as char)
+        .collect();
+    format!("TMP-{p1}-{p2}")
 }
 
 pub async fn create_share(
@@ -92,15 +105,17 @@ pub async fn create_share(
     }
 
     let token = generate_share_token();
+    let short_code = generate_short_code();
     let now = Utc::now();
     let expires_at = (now + Duration::seconds(ttl)).to_rfc3339();
     let created_at = now.to_rfc3339();
 
     sqlx::query(
-        "INSERT INTO share_links (token, chat_id, creator_id, mode, ciphertext, max_uses, uses_count, revoked, expires_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?)",
+        "INSERT INTO share_links (token, short_code, chat_id, creator_id, mode, ciphertext, max_uses, uses_count, revoked, expires_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)",
     )
     .bind(&token)
+    .bind(&short_code)
     .bind(chat_id)
     .bind(&auth.user_id)
     .bind(mode)
@@ -113,6 +128,7 @@ pub async fn create_share(
 
     Ok(Json(ShareRecord {
         token,
+        short_code,
         chat_id: chat_id.to_string(),
         mode: mode.to_string(),
         max_uses,
@@ -124,20 +140,24 @@ pub async fn create_share(
     }))
 }
 
-/// Public fetch for an invite or client-encrypted snapshot link.
+/// Public fetch for an invite or client-encrypted snapshot link by token OR short code.
 /// Enforces revocation, expiry, and `max_uses` atomically.
 pub async fn get_share(
     State(state): State<AppState>,
-    Path(token): Path<String>,
+    Path(token_or_code): Path<String>,
 ) -> Result<Json<ShareRecord>, AppError> {
+    let lookup = token_or_code.trim();
     let row = sqlx::query(
-        "SELECT token, chat_id, mode, ciphertext, max_uses, uses_count, revoked, expires_at, created_at
-         FROM share_links WHERE token = ?",
+        "SELECT token, short_code, chat_id, mode, ciphertext, max_uses, uses_count, revoked, expires_at, created_at
+         FROM share_links WHERE token = ? OR UPPER(short_code) = UPPER(?)",
     )
-    .bind(&token)
+    .bind(lookup)
+    .bind(lookup)
     .fetch_optional(&state.pool)
     .await?
-    .ok_or_else(|| AppError::NotFound("share link not found".into()))?;
+    .ok_or_else(|| AppError::NotFound("share link or code not found".into()))?;
+
+    let token: String = row.get("token");
 
     let revoked: i64 = row.get("revoked");
     if revoked != 0 {
@@ -173,7 +193,8 @@ pub async fn get_share(
     }
 
     Ok(Json(ShareRecord {
-        token: row.get("token"),
+        token,
+        short_code: row.get("short_code"),
         chat_id: row.get("chat_id"),
         mode: row.get("mode"),
         max_uses,
@@ -191,7 +212,7 @@ pub async fn list_chat_shares(
     Path(chat_id): Path<String>,
 ) -> Result<Json<ShareListResponse>, AppError> {
     let rows = sqlx::query(
-        "SELECT token, chat_id, mode, max_uses, uses_count, revoked, expires_at, created_at
+        "SELECT token, short_code, chat_id, mode, max_uses, uses_count, revoked, expires_at, created_at
          FROM share_links
          WHERE chat_id = ? AND creator_id = ?
          ORDER BY created_at DESC
@@ -206,6 +227,7 @@ pub async fn list_chat_shares(
         .into_iter()
         .map(|row| ShareRecord {
             token: row.get("token"),
+            short_code: row.get("short_code"),
             chat_id: row.get("chat_id"),
             mode: row.get("mode"),
             max_uses: row.get("max_uses"),

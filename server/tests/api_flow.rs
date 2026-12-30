@@ -331,7 +331,24 @@ async fn shares_encrypted_snapshots_and_media_proxy_flow() {
         .await
         .unwrap();
     assert_eq!(res.status(), StatusCode::OK);
-    let invite_token = json_body(res).await["token"].as_str().unwrap().to_string();
+    let invite_body = json_body(res).await;
+    let invite_token = invite_body["token"].as_str().unwrap().to_string();
+    let invite_short_code = invite_body["short_code"].as_str().unwrap().to_string();
+    assert!(invite_short_code.starts_with("TMP-"));
+
+    // 4b. Lookup by short code (case-insensitive) succeeds
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/shares/{}", invite_short_code.to_lowercase()))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(json_body(res).await["token"], invite_token);
 
     let res = app
         .clone()
