@@ -62,6 +62,25 @@ Unlike conventional messengers, TonyChart **never requires a phone number**. Eve
   </tr>
 </table>
 
+## Mobile — Auth, QR Hub, and Privacy Settings
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/mobile_auth.jpg" width="230" alt="Mobile Firebase Auth" /><br />
+      <sub><b>Sign Up and Log In</b><br />Firebase Auth, Google Sign-In, and QR Login</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/mobile_qr_scanner.jpg" width="230" alt="Mobile QR and Contacts Scanner" /><br />
+      <sub><b>Add / QR Hub</b><br />Live camera scanner, Contact QR, and ID code</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/mobile_settings.jpg" width="230" alt="Mobile Settings and Privacy" /><br />
+      <sub><b>Settings and Privacy Controls</b><br />Unique ID, Vault PIN, Panic Lock, and Devices</sub>
+    </td>
+  </tr>
+</table>
+
 ## Desktop Media Library and Privacy Blur
 
 <table>
