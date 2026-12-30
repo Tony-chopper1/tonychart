@@ -75,137 +75,24 @@ class _ChatListPanelState extends State<ChatListPanel> {
   }
 
   Future<void> _openNewChatDialog() async {
-    final c = TonyColors.of(context);
-    final nameCtrl = TextEditingController();
-    final handleCtrl = TextEditingController();
-    var isGroup = false;
-
-    final created = await showDialog<bool>(
+    final result = await showDialog<({String name, String handle, bool isGroup})>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => Dialog(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 380),
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'New Chat',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: c.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: nameCtrl,
-                    decoration: InputDecoration(
-                      hintText: isGroup ? 'Group name' : 'Contact name',
-                      filled: true,
-                      fillColor: c.inputFill,
-                      isDense: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: handleCtrl,
-                    decoration: InputDecoration(
-                      hintText: 'username or TC-XXXX-XXXX',
-                      prefixText: '',
-                      filled: true,
-                      fillColor: c.inputFill,
-                      isDense: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                  if (widget.onOpenQrScanner != null) ...[
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onPressed: () {
-                          Navigator.pop(ctx, false);
-                          widget.onOpenQrScanner?.call();
-                        },
-                        icon: const Icon(Icons.qr_code_scanner_rounded, size: 17),
-                        label: const Text('Scan Contact QR Code'),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 6),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: const Text('Group chat'),
-                    value: isGroup,
-                    onChanged: (v) => setDialogState(() => isGroup = v),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text('Cancel'),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: c.accent,
-                          foregroundColor: Colors.white,
-                        ),
-                        onPressed: () {
-                          if (nameCtrl.text.trim().isEmpty &&
-                              handleCtrl.text.trim().isEmpty) {
-                            return;
-                          }
-                          Navigator.pop(ctx, true);
-                        },
-                        child: const Text('Start'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+      builder: (_) => _NewChatDialog(onOpenQrScanner: widget.onOpenQrScanner),
     );
 
-    if (created == true && mounted) {
-      final rawHandle = handleCtrl.text.trim();
-      final parsed = widget.viewModel.parseContactInput(rawHandle);
-      if (parsed != null && !isGroup) {
-        final thread = widget.viewModel.addContactFromQrOrId(rawHandle);
-        if (thread != null) widget.onChatSelected(thread);
-      } else if (nameCtrl.text.trim().isNotEmpty) {
-        final thread = widget.viewModel.createNewChat(
-          title: nameCtrl.text.trim(),
-          handle: rawHandle,
-          isGroup: isGroup,
-        );
-        widget.onChatSelected(thread);
-      }
+    if (result == null || !mounted) return;
+    final parsed = widget.viewModel.parseContactInput(result.handle);
+    if (parsed != null && !result.isGroup) {
+      final thread = widget.viewModel.addContactFromQrOrId(result.handle);
+      if (thread != null) widget.onChatSelected(thread);
+    } else if (result.name.isNotEmpty) {
+      final thread = widget.viewModel.createNewChat(
+        title: result.name,
+        handle: result.handle,
+        isGroup: result.isGroup,
+      );
+      widget.onChatSelected(thread);
     }
-    nameCtrl.dispose();
-    handleCtrl.dispose();
   }
 
   @override
@@ -902,6 +789,139 @@ class _FloatingChatCardState extends State<_FloatingChatCard> {
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NewChatDialog extends StatefulWidget {
+  const _NewChatDialog({this.onOpenQrScanner});
+
+  final VoidCallback? onOpenQrScanner;
+
+  @override
+  State<_NewChatDialog> createState() => _NewChatDialogState();
+}
+
+class _NewChatDialogState extends State<_NewChatDialog> {
+  final TextEditingController _nameCtrl = TextEditingController();
+  final TextEditingController _handleCtrl = TextEditingController();
+  bool _isGroup = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _handleCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'New Chat',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: c.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _nameCtrl,
+                decoration: InputDecoration(
+                  hintText: _isGroup ? 'Group name' : 'Contact name',
+                  filled: true,
+                  fillColor: c.inputFill,
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _handleCtrl,
+                decoration: InputDecoration(
+                  hintText: 'username or TC-XXXX-XXXX',
+                  filled: true,
+                  fillColor: c.inputFill,
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              if (widget.onOpenQrScanner != null) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      widget.onOpenQrScanner?.call();
+                    },
+                    icon: const Icon(Icons.qr_code_scanner_rounded, size: 17),
+                    label: const Text('Scan Contact QR Code'),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 6),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Group chat'),
+                value: _isGroup,
+                onChanged: (v) => setState(() => _isGroup = v),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: c.accent,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () {
+                      if (_nameCtrl.text.trim().isEmpty &&
+                          _handleCtrl.text.trim().isEmpty) {
+                        return;
+                      }
+                      Navigator.pop(context, (
+                        name: _nameCtrl.text.trim(),
+                        handle: _handleCtrl.text.trim(),
+                        isGroup: _isGroup,
+                      ));
+                    },
+                    child: const Text('Start'),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),

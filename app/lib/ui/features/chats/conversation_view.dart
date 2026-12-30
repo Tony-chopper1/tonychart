@@ -289,13 +289,21 @@ class _ConversationViewState extends State<ConversationView> {
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
                       children: [
-                        UserAvatar(
-                          name: thread.title,
-                          color: thread.avatarColor,
-                          radius: 20,
-                          isOnline: thread.isOnline,
-                          isGroup: thread.isGroup,
-                          onlineBorderColor: Colors.white,
+                        GestureDetector(
+                          onTap: () => AvatarZoomDialog.show(
+                            context,
+                            name: thread.title,
+                            color: thread.avatarColor,
+                            isGroup: thread.isGroup,
+                          ),
+                          child: UserAvatar(
+                            name: thread.title,
+                            color: thread.avatarColor,
+                            radius: 20,
+                            isOnline: thread.isOnline,
+                            isGroup: thread.isGroup,
+                            onlineBorderColor: Colors.white,
+                          ),
                         ),
                         const SizedBox(width: 11),
                         Expanded(

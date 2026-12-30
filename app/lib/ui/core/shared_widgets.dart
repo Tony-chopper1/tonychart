@@ -98,6 +98,120 @@ class UserAvatar extends StatelessWidget {
   }
 }
 
+/// Full-screen zoomable profile avatar viewer (pinch-to-zoom / scroll-zoom).
+class AvatarZoomDialog extends StatelessWidget {
+  const AvatarZoomDialog({
+    super.key,
+    required this.name,
+    required this.color,
+    this.imageBytes,
+    this.isGroup = false,
+  });
+
+  final String name;
+  final Color color;
+  final Uint8List? imageBytes;
+  final bool isGroup;
+
+  static Future<void> show(
+    BuildContext context, {
+    required String name,
+    required Color color,
+    Uint8List? imageBytes,
+    bool isGroup = false,
+  }) {
+    return showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.88),
+      builder: (_) => AvatarZoomDialog(
+        name: name,
+        color: color,
+        imageBytes: imageBytes,
+        isGroup: isGroup,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => Navigator.pop(context),
+      child: Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          child: Stack(
+            children: [
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: GestureDetector(
+                    onTap: () {}, // Keep taps on the avatar from dismissing
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        InteractiveViewer(
+                          minScale: 1.0,
+                          maxScale: 4.0,
+                          child: imageBytes != null
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(24),
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 340,
+                                      maxHeight: 340,
+                                    ),
+                                    child: Image.memory(
+                                      imageBytes!,
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                )
+                              : UserAvatar(
+                                  name: name,
+                                  color: color,
+                                  radius: 120,
+                                  isGroup: isGroup,
+                                ),
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            decoration: TextDecoration.none,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 12,
+                right: 12,
+                child: IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Telegram-style colored rounded-square leading icon for settings & drawer rows.
 class SettingIconBadge extends StatelessWidget {
   const SettingIconBadge({

@@ -59,13 +59,21 @@ class ChatInfoDrawer extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 20),
               children: [
                 Center(
-                  child: UserAvatar(
-                    name: thread.title,
-                    color: thread.avatarColor,
-                    radius: 44,
-                    isOnline: thread.isOnline,
-                    isGroup: thread.isGroup,
-                    onlineBorderColor: c.sidebar,
+                  child: GestureDetector(
+                    onTap: () => AvatarZoomDialog.show(
+                      context,
+                      name: thread.title,
+                      color: thread.avatarColor,
+                      isGroup: thread.isGroup,
+                    ),
+                    child: UserAvatar(
+                      name: thread.title,
+                      color: thread.avatarColor,
+                      radius: 44,
+                      isOnline: thread.isOnline,
+                      isGroup: thread.isGroup,
+                      onlineBorderColor: c.sidebar,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),

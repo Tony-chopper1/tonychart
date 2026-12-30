@@ -432,8 +432,10 @@ class _GlassCapsuleRailState extends State<_GlassCapsuleRail> {
             ),
             const SizedBox(height: 8),
             _CapsuleNavItem(
-              icon: Icons.qr_code_2_rounded,
-              label: 'QR',
+              icon: vm.activeSection == AppSection.qrLink
+                  ? Icons.person_add_rounded
+                  : Icons.person_add_outlined,
+              label: 'Add',
               activeColor: activeBlue,
               selected: vm.activeSection == AppSection.qrLink,
               onTap: () => vm.setSection(AppSection.qrLink),
@@ -571,8 +573,10 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
               ),
               Expanded(
                 child: _MobileCapsuleItem(
-                  icon: Icons.qr_code_2_rounded,
-                  label: 'QR',
+                  icon: idx == 2
+                      ? Icons.person_add_rounded
+                      : Icons.person_add_outlined,
+                  label: 'Add',
                   selected: idx == 2,
                   activeColor: activeBlue,
                   onTap: () => onSelect(AppSection.qrLink),
