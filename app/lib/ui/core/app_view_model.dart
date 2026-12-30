@@ -738,6 +738,11 @@ class AppViewModel extends ChangeNotifier {
     required Uint8List bytes,
     String caption = '',
   }) async {
+    const maxRawBytes = 8 * 1024 * 1024;
+    if (bytes.isEmpty) return 'Selected image is empty.';
+    if (bytes.length > maxRawBytes) {
+      return 'Image is too large (${(bytes.length / (1024 * 1024)).toStringAsFixed(1)} MB). Max size is 8 MB.';
+    }
     final kb = bytes.length / 1024.0;
     final sizeLabel = kb >= 1024
         ? '${(kb / 1024).toStringAsFixed(1)} MB'
@@ -781,7 +786,7 @@ class AppViewModel extends ChangeNotifier {
 
     try {
       final key = _repository.generateSnapshotKey();
-      final sealed = _e2ee.sealSnapshot(base64Encode(bytes), key);
+      final sealed = _e2ee.sealBytes(bytes, key);
       String? blobId;
       if (_firestore.isEnabled && _currentUid.isNotEmpty) {
         blobId = await _firestore.uploadEncryptedMedia(
@@ -803,7 +808,7 @@ class AppViewModel extends ChangeNotifier {
       }
       _repository.attachMediaBlobId(chatId, msg.id, blobId);
       final envelope = jsonEncode({
-        'v': 1,
+        'v': 2,
         'name': fileName,
         'meta': '$sizeLabel · Photo',
         'blob_id': blobId,
@@ -825,6 +830,132 @@ class AppViewModel extends ChangeNotifier {
       notifyListeners();
       return _lastDeliveryError;
     }
+  }
+
+  /// Shares any file (PDF, ZIP, MP4, MP3, DOC, etc.) encrypted to Firestore/relay.
+  Future<String?> sendFileMessage({
+    required String chatId,
+    required String fileName,
+    required Uint8List bytes,
+    String caption = '',
+  }) async {
+    const maxRawBytes = 8 * 1024 * 1024;
+    if (bytes.isEmpty) {
+      return 'Selected file is empty.';
+    }
+    if (bytes.length > maxRawBytes) {
+      return 'File is too large (${(bytes.length / (1024 * 1024)).toStringAsFixed(1)} MB). Max size is 8 MB.';
+    }
+    final kb = bytes.length / 1024.0;
+    final sizeLabel = kb >= 1024
+        ? '${(kb / 1024).toStringAsFixed(1)} MB'
+        : '${kb.toStringAsFixed(0)} KB';
+    final thread = _repository.getThreadById(chatId);
+
+    final msg = _repository.addMessage(
+      chatId: chatId,
+      text: caption.trim(),
+      kind: MessageKind.file,
+      attachmentName: fileName,
+      attachmentMeta: '$sizeLabel · File',
+      replyToPreview: _replyPreview,
+    );
+
+    final lower = fileName.toLowerCase();
+    final mediaCat = (lower.endsWith('.mp4') || lower.endsWith('.mov') || lower.endsWith('.webm'))
+        ? MediaCategory.mp4
+        : (lower.endsWith('.mp3') || lower.endsWith('.wav') || lower.endsWith('.m4a') || lower.endsWith('.ogg'))
+            ? MediaCategory.mp3
+            : null;
+    if (mediaCat != null) {
+      _repository.addMediaItem(
+        MediaItem(
+          id: 'file_${msg.id}',
+          chatId: chatId,
+          chatTitle: thread?.title ?? 'Chat',
+          senderName: 'You',
+          category: mediaCat,
+          title: fileName,
+          meta: '$sizeLabel · Encrypted',
+          timestamp: msg.timestamp,
+          accentColor: const Color(0xFF5D7698),
+        ),
+      );
+    }
+
+    _replyPreview = null;
+    _lastDeliveryError = null;
+    _persistChats();
+    notifyListeners();
+
+    if (!_firestore.isEnabled && !_api.hasToken) {
+      _lastDeliveryError =
+          'Sign in online to send files to other users — saved locally only.';
+      notifyListeners();
+      return _lastDeliveryError;
+    }
+
+    try {
+      final key = _repository.generateSnapshotKey();
+      final sealed = _e2ee.sealBytes(bytes, key);
+      final mime = _guessFileMime(fileName);
+      String? blobId;
+      if (_firestore.isEnabled && _currentUid.isNotEmpty) {
+        blobId = await _firestore.uploadEncryptedMedia(
+          ownerUid: _currentUid,
+          contentType: mime,
+          ciphertextB64: sealed,
+        );
+      } else {
+        final res = await _api.uploadMedia(
+          contentType: mime,
+          ciphertextB64: sealed,
+        );
+        blobId = res['blob_id'] as String?;
+      }
+      if (blobId == null || blobId.isEmpty) {
+        _lastDeliveryError = 'File upload returned no blob ID.';
+        notifyListeners();
+        return _lastDeliveryError;
+      }
+      _repository.attachMediaBlobId(chatId, msg.id, blobId);
+      final envelope = jsonEncode({
+        'v': 2,
+        'name': fileName,
+        'meta': '$sizeLabel · File',
+        'mime': mime,
+        'blob_id': blobId,
+        'key': key,
+        'caption': caption.trim(),
+      });
+      await _transmitMessage(
+        localChatId: chatId,
+        localMessageId: msg.id,
+        ciphertext: envelope,
+        kind: 'file',
+      );
+      _persistChats();
+      notifyListeners();
+      return null;
+    } catch (e) {
+      _lastDeliveryError =
+          e is ApiException ? e.message : 'Failed to send file: $e';
+      notifyListeners();
+      return _lastDeliveryError;
+    }
+  }
+
+  String _guessFileMime(String fileName) {
+    final lower = fileName.toLowerCase();
+    if (lower.endsWith('.pdf')) return 'application/pdf';
+    if (lower.endsWith('.zip')) return 'application/zip';
+    if (lower.endsWith('.mp4')) return 'video/mp4';
+    if (lower.endsWith('.mp3')) return 'audio/mpeg';
+    if (lower.endsWith('.txt')) return 'text/plain';
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    return 'application/octet-stream';
   }
 
   String _roomIdForChat(String localChatId) {
@@ -865,6 +996,7 @@ class AppViewModel extends ChangeNotifier {
           }
         }
         final msgId = await _firestore.sendMessage(
+          messageId: localMessageId,
           roomId: roomId,
           senderUid: _currentUid,
           senderUsername: _currentUsername,
@@ -1029,17 +1161,19 @@ class AppViewModel extends ChangeNotifier {
     } else if (kind == MessageKind.gif) {
       gifTag = ciphertext;
       displayText = 'GIF: $ciphertext';
-    } else if (kind == MessageKind.image) {
+    } else if (kind == MessageKind.image || kind == MessageKind.file) {
       try {
         final env = jsonDecode(ciphertext) as Map<String, dynamic>;
-        attachmentName = (env['name'] as String?) ?? 'image.jpg';
-        attachmentMeta = (env['meta'] as String?) ?? 'Photo';
+        attachmentName = (env['name'] as String?) ??
+            (kind == MessageKind.image ? 'image.jpg' : 'file');
+        attachmentMeta = (env['meta'] as String?) ??
+            (kind == MessageKind.image ? 'Photo' : 'File');
         blobId = env['blob_id'] as String?;
         snapshotKey = env['key'] as String?;
         displayText = (env['caption'] as String?) ?? '';
       } catch (_) {
-        attachmentName = 'image.jpg';
-        attachmentMeta = 'Photo';
+        attachmentName = kind == MessageKind.image ? 'image.jpg' : 'file';
+        attachmentMeta = kind == MessageKind.image ? 'Photo' : 'File';
       }
     }
 
@@ -1118,10 +1252,16 @@ class AppViewModel extends ChangeNotifier {
         ct = res['ciphertext_b64'] as String?;
       }
       if (ct == null || ct.isEmpty) return;
-      final Uint8List bytes;
+      Uint8List bytes;
       if (key != null && key.isNotEmpty) {
-        final rawB64 = _e2ee.openSnapshot(ct, key);
-        bytes = base64Decode(rawB64);
+        try {
+          // v2 raw encrypted bytes (33% smaller)
+          bytes = _e2ee.openBytes(ct, key);
+        } catch (_) {
+          // v1 backwards compatibility (double-base64 snapshot envelope)
+          final rawB64 = _e2ee.openSnapshot(ct, key);
+          bytes = base64Decode(rawB64);
+        }
       } else {
         bytes = base64Decode(ct);
       }

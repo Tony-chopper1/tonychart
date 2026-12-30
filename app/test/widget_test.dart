@@ -560,4 +560,46 @@ void main() {
     expect(vm.activeSection, AppSection.chats);
     expect(vm.selectedChatId, chat.id);
   });
+
+  test('Outgoing messages do not duplicate on echo and sealBytes round-trips cleanly',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final vm = AppViewModel()..signIn('alice', email: 'alice@example.com');
+    final bob = vm.createNewChat(title: 'Bob', handle: '@bob');
+
+    vm.sendTextMessage(chatId: bob.id, text: 'hello');
+    final sentId = vm.messagesFor(bob.id).last.id;
+    expect(vm.messagesFor(bob.id).length, 1);
+
+    // Simulate Firestore echo arriving with the EXACT same ID
+    final dupById = vm.handleIncomingServerMessageForTest({
+      'id': sentId,
+      'chat_id': 'dm:alice:bob',
+      'sender_username': '@alice',
+      'ciphertext': 'hello',
+      'kind': 'text',
+      'is_silent': false,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+    expect(dupById, isFalse);
+    expect(vm.messagesFor(bob.id).length, 1);
+
+    // Test sealBytes / openBytes (~33% smaller binary encryption for images/files)
+    final e2ee = E2eeService();
+    final key = e2ee.generateSnapshotFragmentKey();
+    final raw = Uint8List.fromList([1, 2, 3, 4, 255, 0, 42, 99]);
+    final sealed = e2ee.sealBytes(raw, key);
+    expect(e2ee.openBytes(sealed, key), raw);
+
+    // Test sendFileMessage adds MessageKind.file and indexes .mp4 into Media -> MP4
+    await vm.sendFileMessage(
+      chatId: bob.id,
+      fileName: 'clip.mp4',
+      bytes: raw,
+      caption: 'Demo clip',
+    );
+    expect(vm.messagesFor(bob.id).last.kind, MessageKind.file);
+    expect(vm.messagesFor(bob.id).last.attachmentName, 'clip.mp4');
+    expect(vm.mediaItemsFor(MediaCategory.mp4).any((m) => m.title == 'clip.mp4'), isTrue);
+  });
 }

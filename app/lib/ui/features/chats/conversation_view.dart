@@ -78,24 +78,58 @@ class _ConversationViewState extends State<ConversationView> {
     const typeGroup = XTypeGroup(
       label: 'Images',
       extensions: <String>['jpg', 'jpeg', 'png', 'webp', 'gif'],
+      mimeTypes: <String>['image/*'],
     );
     final XFile? file;
     try {
       file = await openFile(acceptedTypeGroups: const [typeGroup]);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to open file picker here')),
+        SnackBar(content: Text('Unable to open image picker: $e')),
       );
       return;
     }
     if (file == null || !mounted) return;
 
-    final bytes = await file.readAsBytes();
-    final fileName = file.name;
+    final Uint8List bytes;
+    try {
+      bytes = await file.readAsBytes();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not read selected image: $e')),
+      );
+      return;
+    }
     if (!mounted) return;
+    if (bytes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Selected image is empty.')),
+      );
+      return;
+    }
+    if (bytes.length > 8 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Image is too large (${(bytes.length / (1024 * 1024)).toStringAsFixed(1)} MB). Max size is 8 MB.',
+          ),
+        ),
+      );
+      return;
+    }
 
-    final caption = await _confirmImageUploadDialog(fileName, bytes);
+    final fileName = file.name.trim().isNotEmpty ? file.name.trim() : 'photo.jpg';
+    final caption = await showDialog<String>(
+      context: context,
+      builder: (_) => _ConfirmAttachmentDialog(
+        title: 'Share Image',
+        fileName: fileName,
+        bytes: bytes,
+        isImage: true,
+      ),
+    );
     if (caption == null || !mounted) return;
 
     final err = await widget.viewModel.sendImageMessage(
@@ -112,92 +146,72 @@ class _ConversationViewState extends State<ConversationView> {
     _scrollToBottom();
   }
 
-  Future<String?> _confirmImageUploadDialog(
-    String fileName,
-    Uint8List bytes,
-  ) {
-    final c = TonyColors.of(context);
-    final captionCtrl = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => Dialog(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 380),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Share Image',
-                  style: TextStyle(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w700,
-                    color: c.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  fileName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: c.textSubtle),
-                ),
-                const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxHeight: 220,
-                      minWidth: double.infinity,
-                    ),
-                    child: Image.memory(bytes, fit: BoxFit.cover),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: captionCtrl,
-                  style: TextStyle(fontSize: 13.5, color: c.textPrimary),
-                  decoration: InputDecoration(
-                    hintText: 'Add a caption (optional)…',
-                    hintStyle: TextStyle(color: c.textSubtle, fontSize: 13),
-                    filled: true,
-                    fillColor: c.inputFill,
-                    isDense: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Cancel'),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: c.accent,
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: () =>
-                          Navigator.pop(ctx, captionCtrl.text.trim()),
-                      icon: const Icon(Icons.upload_rounded, size: 17),
-                      label: const Text('Send Photo'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+  Future<void> _pickAndShareFile() async {
+    final XFile? file;
+    try {
+      // No type filter so Android lets the user pick ANY file (PDF, ZIP, MP4, MP3, etc.)
+      file = await openFile();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to open file picker: $e')),
+      );
+      return;
+    }
+    if (file == null || !mounted) return;
+
+    final Uint8List bytes;
+    try {
+      bytes = await file.readAsBytes();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not read selected file: $e')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    if (bytes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Selected file is empty.')),
+      );
+      return;
+    }
+    if (bytes.length > 8 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'File is too large (${(bytes.length / (1024 * 1024)).toStringAsFixed(1)} MB). Max size is 8 MB.',
           ),
         ),
+      );
+      return;
+    }
+
+    final fileName = file.name.trim().isNotEmpty ? file.name.trim() : 'file';
+    final caption = await showDialog<String>(
+      context: context,
+      builder: (_) => _ConfirmAttachmentDialog(
+        title: 'Share File',
+        fileName: fileName,
+        bytes: bytes,
+        isImage: false,
       ),
-    ).whenComplete(captionCtrl.dispose);
+    );
+    if (caption == null || !mounted) return;
+
+    final err = await widget.viewModel.sendFileMessage(
+      chatId: widget.thread.id,
+      fileName: fileName,
+      bytes: bytes,
+      caption: caption,
+    );
+    if (err != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err)),
+      );
+    }
+    _scrollToBottom();
   }
 
   void _scrollToBottom() {
@@ -603,6 +617,8 @@ class _ConversationViewState extends State<ConversationView> {
                           onSelected: (value) {
                             if (value == 'image') {
                               _pickAndShareImage();
+                            } else if (value == 'file') {
+                              _pickAndShareFile();
                             } else if (value == 'silent') {
                               setState(() => _sendSilent = !_sendSilent);
                             } else if (value == 'schedule') {
@@ -621,6 +637,16 @@ class _ConversationViewState extends State<ConversationView> {
                                   Icon(Icons.image_outlined, size: 18),
                                   SizedBox(width: 10),
                                   Text('Share image'),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem(
+                              value: 'file',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.insert_drive_file_outlined, size: 18),
+                                  SizedBox(width: 10),
+                                  Text('Share file'),
                                 ],
                               ),
                             ),
@@ -804,6 +830,178 @@ class _ModeChip extends StatelessWidget {
             child: Icon(Icons.close_rounded, size: 13, color: c.accent),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ConfirmAttachmentDialog extends StatefulWidget {
+  const _ConfirmAttachmentDialog({
+    required this.title,
+    required this.fileName,
+    required this.bytes,
+    required this.isImage,
+  });
+
+  final String title;
+  final String fileName;
+  final Uint8List bytes;
+  final bool isImage;
+
+  @override
+  State<_ConfirmAttachmentDialog> createState() =>
+      _ConfirmAttachmentDialogState();
+}
+
+class _ConfirmAttachmentDialogState extends State<_ConfirmAttachmentDialog> {
+  final TextEditingController _captionCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _captionCtrl.dispose();
+    super.dispose();
+  }
+
+  String _formatSize(int length) {
+    final kb = length / 1024.0;
+    if (kb >= 1024) return '${(kb / 1024).toStringAsFixed(1)} MB';
+    return '${kb.toStringAsFixed(0)} KB';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.title,
+                style: TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                  color: c.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${widget.fileName} · ${_formatSize(widget.bytes.length)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: c.textSubtle),
+              ),
+              const SizedBox(height: 12),
+              if (widget.isImage)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxHeight: 220,
+                      minWidth: double.infinity,
+                    ),
+                    child: Image.memory(
+                      widget.bytes,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        height: 120,
+                        color: c.inputFill,
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Preview unavailable (will still send)',
+                          style: TextStyle(fontSize: 12, color: c.textSubtle),
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: c.inputFill,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.insert_drive_file_rounded,
+                        size: 32,
+                        color: c.accent,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.fileName,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              '${_formatSize(widget.bytes.length)} · E2EE encrypted',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: c.textSubtle,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _captionCtrl,
+                style: TextStyle(fontSize: 13.5, color: c.textPrimary),
+                decoration: InputDecoration(
+                  hintText: 'Add a caption (optional)…',
+                  hintStyle: TextStyle(color: c.textSubtle, fontSize: 13),
+                  filled: true,
+                  fillColor: c.inputFill,
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: c.accent,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () =>
+                        Navigator.pop(context, _captionCtrl.text.trim()),
+                    icon: const Icon(Icons.upload_rounded, size: 17),
+                    label: Text(widget.isImage ? 'Send Photo' : 'Send File'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
