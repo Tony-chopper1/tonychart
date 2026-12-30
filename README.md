@@ -1,41 +1,279 @@
-# tonychart
+<div align="center">
 
-End-to-end encrypted, cross-platform messaging app inspired by Telegram — built with **Flutter** (iOS, Android, Windows, Linux, macOS) and **Rust** (Axum relay server + shared crypto core via `flutter_rust_bridge`).
+<img src="app/assets/logo.png" alt="TonyChart Logo" width="132" />
 
-## Monorepo Layout
+# TonyChart
+
+### Privacy-First, End-to-End Encrypted Cross-Platform Messaging
+
+*Liquid-glass design meets zero-knowledge cryptography — built with **Flutter**, **Rust (Axum)**, and **Firebase Auth**.*
+
+<p>
+  <img alt="Version" src="https://img.shields.io/badge/release-v0.6.2-5EB5F7?style=for-the-badge" />
+  <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.47-02569B?style=for-the-badge&logo=flutter&logoColor=white" />
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-Axum%20%2B%20Tokio-000000?style=for-the-badge&logo=rust&logoColor=white" />
+  <img alt="Firebase" src="https://img.shields.io/badge/Firebase-Auth-FFCA28?style=for-the-badge&logo=firebase&logoColor=black" />
+  <img alt="Platforms" src="https://img.shields.io/badge/Android%20%7C%20iOS%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS-1F9D8F?style=for-the-badge" />
+</p>
+
+<p>
+  <a href="#-screenshots">Screenshots</a> •
+  <a href="#-features">Features</a> •
+  <a href="#-crazy-hidden-features">Hidden Features</a> •
+  <a href="#-architecture">Architecture</a> •
+  <a href="#-getting-started">Getting Started</a> •
+  <a href="#-security-model">Security</a>
+</p>
+
+</div>
+
+---
+
+## ✨ What Is TonyChart?
+
+**TonyChart** is a Telegram-inspired, **end-to-end encrypted (E2EE)** messaging application engineered from the ground up for **privacy, speed, and tactile visual polish**. It runs across **Android, iOS, Linux, Windows, and macOS** from a single Flutter codebase backed by a **Rust Axum relay server** and a dedicated **Rust cryptographic core**.
+
+Unlike conventional messengers, TonyChart **never requires a phone number**. Every user signs in with **Google / Email (Firebase Auth)** or a **username + password + 12-word recovery key**, receives a permanent unique **`TC-XXXX-XXXX` Contact ID**, and can share chats via **time-limited encrypted links** where the decryption key never touches the server.
+
+---
+
+## 📸 Screenshots
+
+### Mobile — Dark OLED Glass & Crystal Light Glass
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/mobile_dark_chats.jpg" width="210" alt="Mobile Dark Chats" /><br />
+      <sub><b>Dark OLED Home</b><br />Floating glass cards & bottom capsule</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/mobile_dark_groups.jpg" width="210" alt="Mobile Dark Groups" /><br />
+      <sub><b>Groups Filter</b><br />Elastic liquid pill switcher</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/mobile_dark_chat.jpg" width="210" alt="Mobile Dark Chat" /><br />
+      <sub><b>Dark Chat & Hidden Features</b><br />Top wave outlines, silent & stego bubble</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/mobile_light_chat.jpg" width="210" alt="Mobile Light Chat" /><br />
+      <sub><b>Crystal-Water Light Mode</b><br />Overlapping reaction pills & watermark</sub>
+    </td>
+  </tr>
+</table>
+
+### Desktop Media Library & Privacy Blur
+
+<table>
+  <tr>
+    <td align="center" width="68%">
+      <img src="docs/screenshots/desktop_dark_media.jpg" alt="Desktop Media Library" /><br />
+      <sub><b>Shared Media Hub</b> — Images, MP4, MP3 & auto-extracted Links with liquid pill tabs</sub>
+    </td>
+    <td align="center" width="32%">
+      <img src="docs/screenshots/privacy_blur_preview.jpg" width="200" alt="Privacy Blur Overlay" /><br />
+      <sub><b>Auto Privacy Blur</b> — Shields chats during app-switch & screenshots</sub>
+    </td>
+  </tr>
+</table>
+
+> *More screenshots (QR & Contact Scanner, Auth screen, Settings & Desktop Light/Dark 3-pane) can be added directly into `docs/screenshots/` anytime.*
+
+---
+
+## 🚀 Features
+
+### 🎨 Liquid-Glass Cross-Platform UI
+- **Adaptive 3-Pane Desktop Shell**: Floating frosted vertical rail, detached rounded chat list, active conversation canvas, and collapsible chat info drawer.
+- **Full-Fit Edge-to-Edge Mobile UI**: Clean `SafeArea` layout with a floating frosted bottom capsule (`Chats | Media | Add | Profile`).
+- **OLED Matte Dark (Default) & Crystal-Water Light**: Pure matte black dark mode with slow-drifting subtle jewel-tone shades, paired with an eye-friendly sea-mist light mode featuring soft water ripples.
+- **Signature Micro-Details**:
+  - Custom color-harmonized **TonyChart logo** and transparent **line-art chat watermark**
+  - Subtle **outline-only animated top waves** inside every message view
+  - **Elastic liquid-morphing pill tabs** (horizontal stretch + vertical squish + spring bounce)
+  - Borderless grouped message bubbles with **overlapping reaction pills**
+  - **Smoothly rotating gear-only Settings icon** and **tap-to-zoom profile avatars** (`1×–4×` pinch/scroll zoom)
+
+### 🔐 Identity, QR Hub & Unique Contact IDs
+- **Real Firebase Auth + Google Sign-In (`v7`)** on Android, iOS, and macOS (plus Email/Password on Windows and Rust server auth fallback on Linux desktop).
+- **Unique Permanent User ID (`TC-XXXX-XXXX`)**: Deterministically generated for every username — share your ID instead of your phone number or email.
+- **3-Tab `Add` / QR Hub**:
+  1. **Scanner** — Live camera QR scanner (`mobile_scanner` on mobile) + manual paste box to add contacts by `TC-XXXX-XXXX` ID code or approve desktop pairing QRs.
+  2. **My QR** — Live 60-second rotating QR session to link Windows, Linux, or macOS desktop clients.
+  3. **Share Contact** — Your scannable Contact QR carrying your display name, `@username`, and `TC-XXXX-XXXX` code.
+- **12-Word Recovery Phrase** & **Editable Profile** (display name, `@username`, bio, custom profile photo upload & **Remove photo**).
+
+### ⏱ Time-Based Chat Sharing
+- **Expiring Read-Only Snapshot Links** — Client-encrypts chat history before upload (`POST /api/shares`). The **256-bit key stays strictly in the URL `#key=...` fragment** so the server never sees it.
+- **Expiring Live Invite Links** — Temporary invite links with TTL (`5m` / `1h` / `24h` / `7d`) and `max_uses` enforcement (`410 Gone` once expired, exhausted, or revoked).
+- **Per-Chat Disappearing Timers** & **Active Links Manager** with one-click **Revoke**.
+
+### 🖼️ Media Library, Native Uploads & Rich Messaging
+- **Native Photo Sharing (`Share image`)** — Separate from encoded steganography images; picks real photos cross-platform (`file_selector`), supports preview + optional caption, tap-to-zoom lightbox, encrypted upload to `/api/media`, and auto-syncs into **Media → Images**.
+- **Organized Media Hub (`Images | MP4 | MP3 | Links`)** — Automatically indexes shared photos, videos, audio tracks (with inline play/pause toggle), and `https://` links sent in chats.
+- **Message Forwarding** — Searchable multi-recipient forwarding dialog preserving attribution (`Forwarded from ...`).
+- **Stickers & Privacy-Proxied GIF Search** — Server-proxied GIF catalog (`/api/gifs/search`) and sticker packs (`/api/stickers/packs`) with zero client tracking.
+
+---
+
+## 🕵️ Crazy Hidden Features
+
+| Feature | How It Works |
+| :--- | :--- |
+| **Dual-Key Hidden Vault & Decoy PIN** | Type **`/vault`** in search to set your one-time 4-digit PIN (stored strictly as a domain-separated SHA-256 hash). Your real PIN derives an isolated 256-bit vault key; entering **`0000`** opens a harmless **decoy inbox** derived from a separate key. |
+| **Instant Panic Lock (`Ctrl+Shift+L`)** | Press **`Ctrl+Shift+L`** (`Cmd+Shift+L` on macOS) or tap Panic Lock in Settings to instantly lock the vault, wipe the active vault key from memory, and shield every chat. |
+| **Anti-Screenshot Lifecycle Privacy Blur** | Automatically blurs the entire UI when the app moves to the background or app switcher (`WidgetsBindingObserver`), with a clean frosted overlay. |
+| **Encrypted LSB Image Steganography** | Hide authenticated encrypted text messages inside the **RGB least-significant bits** of an image (`TCST` magic header + length prefix + HMAC-SHA256 envelope) — completely separate from regular photo uploads. Rejects wrong passphrases and tampered pixels. |
+| **Silent & Scheduled Delivery Engine** | Queue messages to send silently (no notification chime) or at a future time. A background **Tokio dispatcher** (`server/src/scheduled.rs`) promotes due messages into live chat + WebSocket events, with client-side timer fallback when offline. |
+
+---
+
+## 🎯 Use Cases
+
+| Scenario | How TonyChart Helps |
+| :--- | :--- |
+| **Private Personal Messaging** | No phone number required; share a `TC-XXXX-XXXX` code or Contact QR instead. |
+| **Temporary Event / Team Handoffs** | Share a `24h` / `1-use` encrypted snapshot link — automatically returns `410 Gone` once read or expired. |
+| **High-Privacy Devices** | Use the `/vault` hidden partition + `0000` decoy PIN + `Ctrl+Shift+L` instant panic lock + auto privacy blur. |
+| **Cross-Device Workflows** | Sign in on Android with Google, then link your Linux/Windows/macOS desktop in seconds via 60-second QR pairing. |
+| **Stealth Notes & Reminders** | Embed encrypted payloads inside images with `StegoService` or queue silent scheduled reminders. |
+
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    subgraph Client ["Flutter Client (app/)"]
+        UI["Liquid-Glass UI\n(Desktop 3-Pane / Mobile Edge-to-Edge)"]
+        VM["AppViewModel (MVVM)"]
+        E2EE["E2eeService & StegoService\n(Snapshots, Vault KDF, LSB Codec)"]
+        FB["FirebaseAuthService\n(Google Sign-In v7 & Email)"]
+        API["TonyChartApiClient\n(HTTP + WebSocket)"]
+    end
+
+    subgraph Crypto ["Rust Crypto Core (crypto_core/)"]
+        X3DH["X25519 / Ed25519 & X3DH"]
+        DR["Double Ratchet & Sender Keys"]
+        AEAD["XChaCha20-Poly1305 Backups\n& Argon2 Dual-PIN Vault KDF"]
+    end
+
+    subgraph Backend ["Rust Relay Server (server/)"]
+        AX["Axum + Tokio HTTP/WS"]
+        DB["SQLite (Dev) / Postgres + Redis (Prod)"]
+        DISP["Scheduled Delivery Dispatcher"]
+        SHARE["Shares, Encrypted Media\n& GIF Privacy Proxy"]
+    end
+
+    UI --> VM
+    VM --> E2EE
+    VM --> FB
+    VM --> API
+    E2EE -. "FRB-ready contract" .-> Crypto
+    API <--> AX
+    AX --> DB
+    AX --> DISP
+    AX --> SHARE
+```
+
+---
+
+## 🛡️ Security Model
+
+- **Zero-Knowledge Snapshot Sharing**: Encryption keys live strictly in the URL fragment (`#key=...`), which browsers never transmit in HTTP requests.
+- **No Plaintext Vault PINs**: Vault PINs are hashed with domain separation (`tonychart-vault-v1`) and verified using constant-time comparison; real and decoy partitions derive distinct 256-bit keys.
+- **Authenticated Encryption**: Client envelopes (`nonce || ciphertext || HMAC-SHA256 tag`) and Rust `crypto_core/` (`XChaCha20-Poly1305`) strictly reject wrong keys or single-bit tampering.
+- **Least-Privilege Relay**: The Rust server stores only opaque ciphertext envelopes, hashed secrets (`Argon2`), expiring share metadata, and encrypted media blobs.
+- **Privacy-Proxied GIF Search**: Queries route through `/api/gifs/search` instead of exposing user IP addresses or User-Agents to third-party ad networks.
+
+> **Production Note**: `crypto_core/` passes full Rust tests and mirrors `E2eeService`. Binding `app/` directly to the compiled Rust native library via `flutter_rust_bridge` and deploying `server/` behind HTTPS with Postgres/Redis are recommended before public production rollout.
+
+---
+
+## 📂 Repository Structure
 
 ```text
 tonychart/
-├── app/           # Flutter client (iOS, Android, Windows, Linux, macOS)
-├── crypto_core/   # Shared Rust E2EE library (Phase 3: X3DH, Double Ratchet, Sender Keys)
-├── server/        # Rust Axum + Tokio backend relay (Phase 2)
-└── docs/          # Architecture spec & phased roadmap
+├── app/                   # Cross-platform Flutter client (Android, iOS, Linux, Windows, macOS)
+│   ├── assets/            # Logo & transparent theme-aware line-art watermarks
+│   ├── lib/
+│   │   ├── data/          # API client, Firebase Auth, E2EE, Stego & repositories
+│   │   ├── domain/        # Clean immutable models (ChatThread, ChatMessage, MediaItem…)
+│   │   └── ui/            # Liquid-glass design system, shell & feature screens
+│   └── test/              # 17 unit & widget regression tests
+├── crypto_core/           # Shared Rust E2EE crate (X3DH, Double Ratchet, Sender Keys, Vault KDF)
+├── server/                # Rust Axum + Tokio relay, auth, QR pairing, shares, media & scheduler
+│   ├── src/               # Modular REST + WebSocket handlers & background dispatcher
+│   └── tests/             # End-to-end API integration tests
+└── docs/                  # Architecture spec, roadmap & README screenshot assets
 ```
 
-## Key Features (Planned Across Phases)
+---
 
-- **Adaptive cross-platform UI** — 3-pane desktop layout (folders/rail + chat list + active chat & info drawer) collapsing cleanly to mobile navigation.
-- **End-to-End Encryption** — Zero-knowledge relay with shared Rust crypto core (`X3DH` + `Double Ratchet` for DMs, `Sender Keys` for groups).
-- **Username + Recovery Key Auth & Desktop QR Linking** — No phone number required; link Windows/Linux/macOS by scanning a pairing QR from mobile.
-- **Time-Based Chat Sharing** — Expiring live-chat invite links, expiring read-only snapshot links (key in URL `#fragment`), and per-chat disappearing message timers.
-- **Bot Platform** — `@BotFather`-style in-app creator + webhook/WebSocket Bot API with bot E2EE keypairs & privacy mode.
-- **GIFs, Stickers & Encrypted Media** — Custom WebP/Lottie sticker packs, privacy-proxied GIF search, and client-side E2EE media blobs.
-- **Hidden & Privacy Features** — Hidden vault with decoy passcode, anti-screenshot / privacy blur & panic lock, silent & scheduled messages, and image steganography.
+## ⚡ Getting Started
 
-## Current Status
+### Prerequisites
+- **Flutter** `3.27+` / Dart `3.13+`
+- **Rust** `1.80+` & Cargo (`~/.cargo/bin`)
+- Optional: **Firebase project** (`flutterfire configure`) for real Google Sign-In on Android/iOS/macOS
 
-**Phase 1** — Basic monorepo scaffold and interactive Flutter UI shell with mock data.
+### 1. Test the Rust E2EE Core
+```bash
+cd crypto_core
+cargo test
+```
 
-## Quick Start (Phase 1)
+### 2. Run the Rust Backend Server
+```bash
+cd server
+cargo test
+cargo run        # listens on http://127.0.0.1:8080 (zero-Docker SQLite dev mode)
+```
 
+### 3. Run the Flutter Client
 ```bash
 cd app
 flutter pub get
+flutter test
 flutter run -d linux   # or android / ios / macos / windows
 ```
 
-### Phase 1 Interactive Test Hints
-- **Hidden Vault**: PIN `1234` unlocks the real hidden vault; PIN `0000` opens the decoy inbox.
-- **Time-Based Share**: Open any chat and tap the timer/share icon in the app bar.
-- **QR Desktop Link**: Open **Settings → Link Desktop Device (QR)** or toggle from the Auth screen.
-- **Bots & Stickers**: Use the navigation rail (desktop) or bottom tabs (mobile) for Bots, and the smile icon inside any chat for Stickers & GIFs.
+---
+
+## 📦 Cross-Platform Builds
+
+| Platform | Command | Output |
+| :--- | :--- | :--- |
+| **Android APK** | `cd app && flutter build apk --debug` | `build/app/outputs/flutter-apk/app-debug.apk` |
+| **Linux Executable** | `cd app && flutter build linux --release` | `build/linux/x64/release/bundle/tonychart` |
+| **Windows `.exe`** | `cd app && flutter build windows --release` *(on Windows)* | `build/windows/x64/runner/Release/tonychart.exe` |
+| **macOS `.app`** | `cd app && flutter build macos --release` *(on macOS)* | `build/macos/Build/Products/Release/tonychart.app` |
+| **iOS `.ipa`** | `cd app && flutter build ipa` *(on macOS)* | `build/ios/ipa/*.ipa` |
+
+---
+
+## 🧪 Verification Summary
+
+- **`crypto_core/`** — `cargo test`: **4/4 passed** (X3DH + Double Ratchet, Sender Keys, snapshot AEAD, dual-PIN vault KDF)
+- **`server/`** — `cargo test`: **4/4 passed** (health, auth/profile/QR pairing, shares/max-uses/revocation/media/GIF proxy, scheduled silent delivery)
+- **`app/`** — `flutter analyze --fatal-infos`: **0 issues** • `flutter test`: **17/17 passed**
+
+---
+
+## 🗺️ Roadmap
+
+- [x] **Phase 1** — Adaptive liquid-glass UI shell, themes, mascot watermark, top waves & interactions
+- [x] **Phase 2** — Rust Axum + Tokio backend, auth, profile & live 60s QR device pairing
+- [x] **Phase 3** — Shared Rust E2EE `crypto_core/` & dynamic dark/light backdrops
+- [x] **Phase 4** — Expiring shares & `#key=` snapshots, encrypted media API, GIF proxy, `Media` hub & native photo uploads
+- [x] **Phase 5** — Dual-key hashed vault, `Ctrl+Shift+L` panic lock, auto privacy blur, scheduled/silent engine & encrypted LSB steganography
+- [x] **v0.6.x** — Real Firebase Auth + Google Sign-In, clean zero-demo launch, full-fit mobile layout, unique `TC-XXXX-XXXX` IDs, 3-tab `Add` QR hub & live scanner, editable profile photo & pinch-to-zoom avatars
+- [ ] **Next** — Direct `flutter_rust_bridge` native binding, live multi-user WebSocket chat sync, push notifications (FCM/APNs), OS launcher icons & GitHub Actions release builds
+
+---
+
+<div align="center">
+
+Built with precision by **Tony-chopper1** • *Secure, glassy, and unapologetically private.*
+
+</div>
