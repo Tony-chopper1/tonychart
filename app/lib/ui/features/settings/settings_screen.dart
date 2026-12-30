@@ -38,217 +38,21 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _showEditProfileDialog(BuildContext context) async {
-    final c = TonyColors.of(context);
-    final nameController =
-        TextEditingController(text: viewModel.currentDisplayName);
-    final handleController = TextEditingController(
-      text: viewModel.currentUsername.replaceFirst(RegExp(r'^@'), ''),
-    );
-    final bioController = TextEditingController(text: viewModel.currentBio);
-
-    await showDialog<void>(
+  Future<void> _showEditProfileDialog(BuildContext context) {
+    return showDialog<void>(
       context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (dialogCtx, setDialogState) => Dialog(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Padding(
-              padding: const EdgeInsets.all(22),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Edit Profile',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: c.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      UserAvatar(
-                        name: nameController.text.isNotEmpty
-                            ? nameController.text
-                            : viewModel.currentUsername,
-                        color: AppPalette.blueLight,
-                        radius: 28,
-                        imageBytes: viewModel.currentAvatarBytes,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            OutlinedButton.icon(
-                              onPressed: () async {
-                                await _pickProfilePhoto(dialogCtx);
-                                if (dialogCtx.mounted) {
-                                  setDialogState(() {});
-                                }
-                              },
-                              icon: const Icon(Icons.photo_camera_outlined, size: 16),
-                              label: const Text('Change photo'),
-                            ),
-                            if (viewModel.currentAvatarBytes != null)
-                              TextButton(
-                                onPressed: () {
-                                  viewModel.setProfileImage(null);
-                                  setDialogState(() {});
-                                },
-                                child: const Text(
-                                  'Remove',
-                                  style: TextStyle(color: AppPalette.red),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: nameController,
-                    decoration: InputDecoration(
-                      labelText: 'Display name',
-                      filled: true,
-                      fillColor: c.inputFill,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: handleController,
-                    decoration: InputDecoration(
-                      labelText: 'Username',
-                      prefixText: '@',
-                      filled: true,
-                      fillColor: c.inputFill,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: bioController,
-                    maxLines: 2,
-                    decoration: InputDecoration(
-                      labelText: 'Bio',
-                      filled: true,
-                      fillColor: c.inputFill,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(dialogCtx),
-                        child: const Text('Cancel'),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        onPressed: () {
-                          viewModel.updateProfile(
-                            displayName: nameController.text,
-                            username: handleController.text,
-                            bio: bioController.text,
-                          );
-                          Navigator.pop(dialogCtx);
-                        },
-                        child: const Text('Save'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      builder: (_) => _EditProfileDialog(
+        viewModel: viewModel,
+        onPickPhoto: _pickProfilePhoto,
       ),
     );
-
-    nameController.dispose();
-    handleController.dispose();
-    bioController.dispose();
   }
 
   Future<void> _showApprovePairingDialog(BuildContext context) async {
-    final c = TonyColors.of(context);
-    final idController = TextEditingController();
     final result = await showDialog<String>(
       context: context,
-      builder: (context) => Dialog(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: Padding(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Approve Desktop QR',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: c.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Paste the Pairing ID shown on the desktop QR screen.',
-                  style: TextStyle(fontSize: 12.5, color: c.textSubtle),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: idController,
-                  decoration: InputDecoration(
-                    hintText: 'pairing-id-uuid',
-                    filled: true,
-                    fillColor: c.inputFill,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Cancel'),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: () =>
-                          Navigator.pop(context, idController.text.trim()),
-                      child: const Text('Approve'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      builder: (_) => const _ApprovePairingDialog(),
     );
-    idController.dispose();
     if (result == null || result.isEmpty || !context.mounted) return;
     final msg = await viewModel.approvePairingId(result);
     if (!context.mounted || msg == null) return;
@@ -289,124 +93,165 @@ class SettingsScreen extends StatelessWidget {
                   color: c.sidebar,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    GestureDetector(
-                      onTap: () => _pickProfilePhoto(context),
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          UserAvatar(
+                    Row(
+                      children: [
+                        GestureDetector(
+                          onTap: () => AvatarZoomDialog.show(
+                            context,
                             name: viewModel.currentDisplayName.isNotEmpty
                                 ? viewModel.currentDisplayName
                                 : viewModel.currentUsername,
                             color: AppPalette.blueLight,
-                            radius: 28,
                             imageBytes: viewModel.currentAvatarBytes,
                           ),
-                          Positioned(
-                            right: -2,
-                            bottom: -2,
-                            child: Container(
-                              width: 22,
-                              height: 22,
-                              decoration: BoxDecoration(
-                                color: c.accent,
-                                shape: BoxShape.circle,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              UserAvatar(
+                                name: viewModel.currentDisplayName.isNotEmpty
+                                    ? viewModel.currentDisplayName
+                                    : viewModel.currentUsername,
+                                color: AppPalette.blueLight,
+                                radius: 28,
+                                imageBytes: viewModel.currentAvatarBytes,
                               ),
-                              child: const Icon(
-                                Icons.camera_alt_rounded,
-                                size: 12.5,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            viewModel.currentDisplayName,
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: c.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            viewModel.currentUsername,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: c.accent,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          GestureDetector(
-                            onTap: () {
-                              Clipboard.setData(
-                                ClipboardData(text: viewModel.currentUserIdCode),
-                              );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Unique ID code copied'),
-                                  duration: Duration(seconds: 1),
+                              Positioned(
+                                right: -4,
+                                bottom: -4,
+                                child: GestureDetector(
+                                  onTap: () => _pickProfilePhoto(context),
+                                  child: Container(
+                                    width: 24,
+                                    height: 24,
+                                    decoration: BoxDecoration(
+                                      color: c.accent,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.camera_alt_rounded,
+                                      size: 13,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                                 ),
-                              );
-                            },
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                viewModel.currentDisplayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                viewModel.currentUsername,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: c.accent,
+                                ),
+                              ),
+                              if (viewModel.currentBio.isNotEmpty) ...[
+                                const SizedBox(height: 2),
                                 Text(
-                                  'ID: ${viewModel.currentUserIdCode}',
+                                  viewModel.currentBio,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontFamily: 'monospace',
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12.5,
                                     color: c.textSubtle,
                                   ),
                                 ),
-                                const SizedBox(width: 4),
-                                Icon(
-                                  Icons.copy_rounded,
-                                  size: 12.5,
-                                  color: c.textSubtle,
-                                ),
                               ],
-                            ),
+                            ],
                           ),
-                          if (viewModel.currentBio.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              viewModel.currentBio,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style:
-                                  TextStyle(fontSize: 12.5, color: c.textSubtle),
+                        ),
+                        IconButton(
+                          tooltip: 'Edit profile',
+                          onPressed: () => _showEditProfileDialog(context),
+                          icon: Icon(
+                            Icons.edit_rounded,
+                            color: c.accent,
+                            size: 20,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: viewModel.signOut,
+                          child: const Text(
+                            'Log out',
+                            style: TextStyle(color: AppPalette.red),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () {
+                        Clipboard.setData(
+                          ClipboardData(text: viewModel.currentUserIdCode),
+                        );
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Unique ID code copied'),
+                            duration: Duration(seconds: 1),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.inputFill,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.badge_outlined,
+                              size: 14,
+                              color: c.accent,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'ID: ${viewModel.currentUserIdCode}',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(
+                              Icons.copy_rounded,
+                              size: 13,
+                              color: c.textSubtle,
                             ),
                           ],
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Edit profile',
-                      onPressed: () => _showEditProfileDialog(context),
-                      icon: Icon(
-                        Icons.edit_rounded,
-                        color: c.accent,
-                        size: 20,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: viewModel.signOut,
-                      child: const Text(
-                        'Log out',
-                        style: TextStyle(color: AppPalette.red),
+                        ),
                       ),
                     ),
                   ],
@@ -604,11 +449,9 @@ class _SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = TonyColors.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: c.sidebar,
-        borderRadius: BorderRadius.circular(14),
-      ),
+    return Material(
+      color: c.sidebar,
+      borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
@@ -617,6 +460,276 @@ class _SettingsGroup extends StatelessWidget {
             children[i],
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _EditProfileDialog extends StatefulWidget {
+  const _EditProfileDialog({
+    required this.viewModel,
+    required this.onPickPhoto,
+  });
+
+  final AppViewModel viewModel;
+  final Future<void> Function(BuildContext context) onPickPhoto;
+
+  @override
+  State<_EditProfileDialog> createState() => _EditProfileDialogState();
+}
+
+class _EditProfileDialogState extends State<_EditProfileDialog> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _handleController;
+  late final TextEditingController _bioController;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController =
+        TextEditingController(text: widget.viewModel.currentDisplayName);
+    _handleController = TextEditingController(
+      text: widget.viewModel.currentUsername.replaceFirst(RegExp(r'^@'), ''),
+    );
+    _bioController = TextEditingController(text: widget.viewModel.currentBio);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _handleController.dispose();
+    _bioController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
+    final vm = widget.viewModel;
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Edit Profile',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: c.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    GestureDetector(
+                      onTap: () => AvatarZoomDialog.show(
+                        context,
+                        name: _nameController.text.isNotEmpty
+                            ? _nameController.text
+                            : vm.currentUsername,
+                        color: AppPalette.blueLight,
+                        imageBytes: vm.currentAvatarBytes,
+                      ),
+                      child: UserAvatar(
+                        name: _nameController.text.isNotEmpty
+                            ? _nameController.text
+                            : vm.currentUsername,
+                        color: AppPalette.blueLight,
+                        radius: 28,
+                        imageBytes: vm.currentAvatarBytes,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              await widget.onPickPhoto(context);
+                              if (mounted) setState(() {});
+                            },
+                            icon: const Icon(
+                              Icons.photo_camera_outlined,
+                              size: 16,
+                            ),
+                            label: const Text('Change photo'),
+                          ),
+                          if (vm.currentAvatarBytes != null)
+                            OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppPalette.red,
+                              ),
+                              onPressed: () {
+                                vm.setProfileImage(null);
+                                setState(() {});
+                              },
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 16,
+                              ),
+                              label: const Text('Remove photo'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _nameController,
+                  decoration: InputDecoration(
+                    labelText: 'Display name',
+                    filled: true,
+                    fillColor: c.inputFill,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _handleController,
+                  decoration: InputDecoration(
+                    labelText: 'Username',
+                    prefixText: '@',
+                    filled: true,
+                    fillColor: c.inputFill,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _bioController,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: 'Bio',
+                    filled: true,
+                    fillColor: c.inputFill,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () {
+                        final name = _nameController.text;
+                        final handle = _handleController.text;
+                        final bio = _bioController.text;
+                        Navigator.pop(context);
+                        vm.updateProfile(
+                          displayName: name,
+                          username: handle,
+                          bio: bio,
+                        );
+                      },
+                      child: const Text('Save'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ApprovePairingDialog extends StatefulWidget {
+  const _ApprovePairingDialog();
+
+  @override
+  State<_ApprovePairingDialog> createState() => _ApprovePairingDialogState();
+}
+
+class _ApprovePairingDialogState extends State<_ApprovePairingDialog> {
+  final TextEditingController _idController = TextEditingController();
+
+  @override
+  void dispose() {
+    _idController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TonyColors.of(context);
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Approve Desktop QR',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: c.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Paste the Pairing ID shown on the desktop QR screen.',
+                style: TextStyle(fontSize: 12.5, color: c.textSubtle),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _idController,
+                decoration: InputDecoration(
+                  hintText: 'pairing-id-uuid',
+                  filled: true,
+                  fillColor: c.inputFill,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: () =>
+                        Navigator.pop(context, _idController.text.trim()),
+                    child: const Text('Approve'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

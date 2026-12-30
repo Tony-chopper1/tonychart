@@ -323,7 +323,7 @@ void main() {
     final vm = AppViewModel()..signIn('pavan', displayName: 'Pavan');
     await tester.pumpWidget(TonyChartApp(viewModel: vm));
 
-    await tester.tap(find.text('QR'));
+    await tester.tap(find.text('Add'));
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Scanner'), findsOneWidget);
@@ -346,5 +346,33 @@ void main() {
 
     vm.setProfileImage(null);
     expect(vm.currentAvatarBytes, isNull);
+  });
+
+  testWidgets('Editing profile name and saving does not throw dispose error',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final vm = AppViewModel()..signIn('pavan', displayName: 'Pavan');
+    await tester.pumpWidget(TonyChartApp(viewModel: vm));
+
+    await tester.tap(find.text('Profile'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byTooltip('Edit profile'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Display name'),
+      'Pavan Chand',
+    );
+    await tester.tap(find.text('Save'));
+    // Wait full dialog exit transition to prove controllers aren't disposed early!
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(tester.takeException(), isNull);
+    expect(vm.currentDisplayName, 'Pavan Chand');
+    expect(find.text('Pavan Chand'), findsOneWidget);
   });
 }
