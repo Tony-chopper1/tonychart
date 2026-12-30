@@ -181,6 +181,7 @@ class FirestoreChatService {
   }
 
   Future<String> sendMessage({
+    String? messageId,
     required String roomId,
     required String senderUid,
     required String senderUsername,
@@ -193,7 +194,9 @@ class FirestoreChatService {
     required String kind,
     bool isSilent = false,
   }) async {
-    final msgId = _randomId('msg');
+    final msgId = (messageId != null && messageId.isNotEmpty)
+        ? messageId
+        : _randomId('msg');
     final now = DateTime.now().toUtc().toIso8601String();
     await ensureRoom(
       roomId: roomId,
@@ -216,6 +219,7 @@ class FirestoreChatService {
 
     final preview = switch (kind) {
       'image' => 'Photo',
+      'file' => 'File',
       'sticker' => ciphertext,
       'gif' => 'GIF: $ciphertext',
       _ => ciphertext.length > 120 ? ciphertext.substring(0, 120) : ciphertext,

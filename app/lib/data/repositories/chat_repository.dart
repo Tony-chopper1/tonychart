@@ -116,6 +116,7 @@ class ChatRepository {
   }
 
   /// Inserts a message received from the relay server if its ID is not already present.
+  /// Also guards against outgoing optimistic-echo race conditions.
   bool addIncomingMessageIfNew({
     required ChatMessage message,
     required bool incrementUnread,
@@ -123,6 +124,23 @@ class ChatRepository {
     final list = _messagesByChat.putIfAbsent(message.chatId, () => []);
     if (list.any((m) => m.id == message.id)) {
       return false;
+    }
+    if (message.isOutgoing) {
+      final dupIdx = list.indexWhere(
+        (m) =>
+            m.isOutgoing &&
+            m.kind == message.kind &&
+            m.text == message.text &&
+            m.id.startsWith('m_') &&
+            m.timestamp.difference(message.timestamp).abs().inSeconds <= 15,
+      );
+      if (dupIdx != -1) {
+        list[dupIdx] = list[dupIdx].copyWith(
+          id: message.id,
+          status: MessageStatus.sent,
+        );
+        return false;
+      }
     }
     list.add(message);
     list.sort((a, b) => a.timestamp.compareTo(b.timestamp));
@@ -212,7 +230,13 @@ class ChatRepository {
     return list.last;
   }
 
+  /// Generates a globally unique client-side message ID so optimistic local
+  /// inserts and Firestore/WS echoes share the exact same ID (zero duplicates).
+  String generateMessageId() =>
+      'msg_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(99999)}';
+
   ChatMessage addMessage({
+    String? id,
     required String chatId,
     required String text,
     MessageKind kind = MessageKind.text,
@@ -229,7 +253,7 @@ class ChatRepository {
   }) {
     final thread = getThreadById(chatId);
     final msg = ChatMessage(
-      id: 'm_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(999)}',
+      id: id ?? generateMessageId(),
       chatId: chatId,
       senderName: 'You',
       isOutgoing: true,

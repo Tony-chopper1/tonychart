@@ -48,6 +48,61 @@ class E2eeService {
     return base64UrlEncode(out).replaceAll('=', '');
   }
 
+  /// Encrypts raw binary bytes (photos/files) directly without double-base64
+  /// overhead (~33% smaller than `sealSnapshot(base64Encode(bytes))`).
+  String sealBytes(Uint8List ptBytes, String keyBase64Url) {
+    final key = _decodeKey(keyBase64Url);
+    final encKey = _deriveSubkey(key, 'tonychart-snap-enc-v1');
+    final macKey = _deriveSubkey(key, 'tonychart-snap-mac-v1');
+    final nonce = Uint8List.fromList(
+      List<int>.generate(16, (_) => _secureRandom.nextInt(256)),
+    );
+    final ctBytes = _xorKeystream(ptBytes, encKey, nonce);
+
+    final macInput = Uint8List(nonce.length + ctBytes.length)
+      ..setAll(0, nonce)
+      ..setAll(nonce.length, ctBytes);
+    final tag = Uint8List.fromList(Hmac(sha256, macKey).convert(macInput).bytes);
+
+    final out = Uint8List(nonce.length + ctBytes.length + tag.length)
+      ..setAll(0, nonce)
+      ..setAll(nonce.length, ctBytes)
+      ..setAll(nonce.length + ctBytes.length, tag);
+    return base64UrlEncode(out).replaceAll('=', '');
+  }
+
+  /// Verifies HMAC-SHA256 and decrypts raw binary bytes produced by [sealBytes].
+  Uint8List openBytes(String envelope, String keyBase64Url) {
+    final normalized = base64Url.normalize(envelope.trim());
+    final raw = base64Url.decode(normalized);
+    if (raw.length < 48) {
+      throw const FormatException('Invalid encrypted binary envelope');
+    }
+
+    final key = _decodeKey(keyBase64Url);
+    final encKey = _deriveSubkey(key, 'tonychart-snap-enc-v1');
+    final macKey = _deriveSubkey(key, 'tonychart-snap-mac-v1');
+
+    final nonce = Uint8List.sublistView(raw, 0, 16);
+    final ctBytes = Uint8List.sublistView(raw, 16, raw.length - 32);
+    final receivedTag = Uint8List.sublistView(raw, raw.length - 32);
+
+    final macInput = Uint8List(nonce.length + ctBytes.length)
+      ..setAll(0, nonce)
+      ..setAll(nonce.length, ctBytes);
+    final expectedTag = Hmac(sha256, macKey).convert(macInput).bytes;
+
+    var diff = 0;
+    for (var i = 0; i < expectedTag.length; i++) {
+      diff |= receivedTag[i] ^ expectedTag[i];
+    }
+    if (diff != 0) {
+      throw const FormatException('Binary authentication failed');
+    }
+
+    return _xorKeystream(ctBytes, encKey, nonce);
+  }
+
   /// Verifies HMAC-SHA256 and decrypts a snapshot envelope produced by [sealSnapshot].
   /// Throws [FormatException] if the key is wrong or the ciphertext was tampered with.
   String openSnapshot(String envelope, String keyBase64Url) {
