@@ -522,4 +522,42 @@ void main() {
       isFalse,
     );
   });
+
+  testWidgets('Temp chat icon opens paste code box and resolves short share codes',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final vm = _seededVm();
+    final chat = vm.visibleThreads.first;
+    final share = vm.createShareLink(
+      chatId: chat.id,
+      mode: ShareMode.readOnlySnapshot,
+      ttl: const Duration(hours: 1),
+    );
+    expect(share.shortCode, matches(RegExp(r'^TMP-[A-Z0-9]{4}-[A-Z0-9]{4}$')));
+    expect(share.url, contains('https://tonychart.app/s/'));
+
+    await tester.pumpWidget(TonyChartApp(viewModel: vm));
+
+    await tester.tap(find.text('Temp'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Temp Chats'), findsOneWidget);
+    expect(find.text('Join Temp Chat'), findsOneWidget);
+    expect(find.text('Paste'), findsOneWidget);
+    expect(find.text(share.shortCode), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Paste code (TMP-XXXX-XXXX) or link…'),
+      share.shortCode.toLowerCase(),
+    );
+    await tester.tap(find.text('Open Temp Chat'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(vm.activeSection, AppSection.chats);
+    expect(vm.selectedChatId, chat.id);
+  });
 }

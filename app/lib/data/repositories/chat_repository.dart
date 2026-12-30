@@ -160,12 +160,14 @@ class ChatRepository {
             e.key: e.value.map((m) => m.toJson()).toList(),
         },
         'media_items': _mediaItems.map((m) => m.toJson()).toList(),
+        'share_links': _shareLinks.map((s) => s.toJson()).toList(),
       };
 
   void hydrateState({
     required List<Map<String, dynamic>> threads,
     required Map<String, List<Map<String, dynamic>>> messages,
     required List<Map<String, dynamic>> mediaItems,
+    List<Map<String, dynamic>> shareLinks = const [],
   }) {
     _threads = threads.map(ChatThread.fromJson).toList();
     _messagesByChat = {
@@ -173,6 +175,9 @@ class ChatRepository {
         e.key: e.value.map(ChatMessage.fromJson).toList(),
     };
     _mediaItems = mediaItems.map(MediaItem.fromJson).toList();
+    _shareLinks
+      ..clear()
+      ..addAll(shareLinks.map(ShareLinkRecord.fromJson));
   }
 
   List<ChatThread> getThreads({required VaultState vaultState}) {
@@ -398,6 +403,32 @@ class ChatRepository {
   List<ShareLinkRecord> getShareLinks(String chatId) =>
       _shareLinks.where((s) => s.chatId == chatId).toList().reversed.toList();
 
+  List<ShareLinkRecord> getAllActiveShareLinks() => _shareLinks
+      .where((s) => s.mode != ShareMode.disappearingTimer && !s.isExpired)
+      .toList()
+      .reversed
+      .toList();
+
+  ShareLinkRecord? findShareByCodeOrToken(String raw) {
+    final clean = raw.trim().toUpperCase();
+    for (final s in _shareLinks.reversed) {
+      if (s.shortCode.toUpperCase() == clean ||
+          s.id.toUpperCase() == clean) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  String generateShortShareCode() {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    String seg() => List.generate(
+          4,
+          (_) => alphabet[_random.nextInt(alphabet.length)],
+        ).join();
+    return 'TMP-${seg()}-${seg()}';
+  }
+
   /// Serializes and client-encrypts a chat's messages into an opaque snapshot envelope.
   /// The decryption key is never sent to the server (stays in the URL `#key=` fragment).
   String sealChatSnapshot(String chatId, String keyBase64Url) {
@@ -426,10 +457,15 @@ class ChatRepository {
     required Duration ttl,
     int? maxUses,
     String? serverToken,
+    String? shortCode,
     String? fragmentKey,
   }) {
     final token = serverToken ?? _e2ee.generateShareToken();
     final keyFrag = fragmentKey ?? _e2ee.generateSnapshotFragmentKey();
+    final code = (shortCode != null && shortCode.trim().isNotEmpty)
+        ? shortCode.trim().toUpperCase()
+        : generateShortShareCode();
+    final threadTitle = getThreadById(chatId)?.title ?? 'Temp Chat';
     final url = switch (mode) {
       ShareMode.liveInvite => 'https://tonychart.app/j/$token',
       ShareMode.readOnlySnapshot =>
@@ -442,6 +478,9 @@ class ChatRepository {
       mode: mode,
       url: url,
       expiresAt: DateTime.now().add(ttl),
+      shortCode: mode == ShareMode.disappearingTimer ? '' : code,
+      chatTitle: threadTitle,
+      fragmentKey: mode == ShareMode.readOnlySnapshot ? keyFrag : null,
       maxUses: maxUses,
     );
     _shareLinks.add(record);

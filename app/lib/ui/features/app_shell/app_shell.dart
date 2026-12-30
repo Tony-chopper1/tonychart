@@ -15,6 +15,7 @@ import 'package:tonychart/ui/features/chats/chat_list_panel.dart';
 import 'package:tonychart/ui/features/chats/conversation_view.dart';
 import 'package:tonychart/ui/features/media/media_screen.dart';
 import 'package:tonychart/ui/features/settings/settings_screen.dart';
+import 'package:tonychart/ui/features/share/temp_chats_screen.dart';
 import 'package:tonychart/ui/features/share/time_share_dialog.dart';
 import 'package:tonychart/ui/features/vault/vault_screen.dart';
 
@@ -241,6 +242,14 @@ class _TonyChartAppShellState extends State<TonyChartAppShell>
                       viewModel: vm,
                       onBack: () => vm.setSection(AppSection.chats),
                     ),
+                  AppSection.tempChats => TempChatsScreen(
+                      viewModel: vm,
+                      onBack: () => vm.setSection(AppSection.chats),
+                      onOpenedThread: (thread) {
+                        vm.selectChat(thread.id);
+                        vm.setSection(AppSection.chats);
+                      },
+                    ),
                   AppSection.qrLink => QrLinkScreen(
                       viewModel: vm,
                       initialTab: _qrInitialTab,
@@ -292,6 +301,15 @@ class _TonyChartAppShellState extends State<TonyChartAppShell>
               (AppSection.media, _) => MediaScreen(
                   viewModel: vm,
                   onBack: () => vm.setSection(AppSection.chats),
+                ),
+              (AppSection.tempChats, _) => TempChatsScreen(
+                  viewModel: vm,
+                  onBack: () => vm.setSection(AppSection.chats),
+                  onOpenedThread: (thread) {
+                    vm.selectChat(thread.id);
+                    setState(() => _mobileChatOpen = true);
+                    vm.setSection(AppSection.chats);
+                  },
                 ),
               (AppSection.qrLink, _) => QrLinkScreen(
                   viewModel: vm,
@@ -432,6 +450,16 @@ class _GlassCapsuleRailState extends State<_GlassCapsuleRail> {
             ),
             const SizedBox(height: 8),
             _CapsuleNavItem(
+              icon: vm.activeSection == AppSection.tempChats
+                  ? Icons.hourglass_top_rounded
+                  : Icons.hourglass_empty_rounded,
+              label: 'Temp',
+              activeColor: activeBlue,
+              selected: vm.activeSection == AppSection.tempChats,
+              onTap: () => vm.setSection(AppSection.tempChats),
+            ),
+            const SizedBox(height: 8),
+            _CapsuleNavItem(
               icon: vm.activeSection == AppSection.qrLink
                   ? Icons.person_add_rounded
                   : Icons.person_add_outlined,
@@ -511,8 +539,9 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
   int get _selectedIndex => switch (viewModel.activeSection) {
         AppSection.chats => 0,
         AppSection.media => 1,
-        AppSection.qrLink => 2,
-        AppSection.settings || AppSection.vault => 3,
+        AppSection.tempChats => 2,
+        AppSection.qrLink => 3,
+        AppSection.settings || AppSection.vault => 4,
       };
 
   @override
@@ -520,11 +549,11 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
     final c = TonyColors.of(context);
     final activeBlue = c.isDark ? const Color(0xFF5EB5F7) : const Color(0xFF2B88E5);
     final idx = _selectedIndex;
-    final alignX = -1.0 + (idx * 2.0 / 3.0);
+    final alignX = -1.0 + (idx * 2.0 / 4.0);
 
     return _FrostedCapsuleSurface(
       radius: 36,
-      height: 68,
+      height: 70,
       padding: const EdgeInsets.all(5),
       child: Stack(
         children: [
@@ -534,7 +563,7 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
             curve: Curves.easeOutCubic,
             alignment: Alignment(alignX, 0),
             child: FractionallySizedBox(
-              widthFactor: 0.25,
+              widthFactor: 0.20,
               heightFactor: 1.0,
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -574,10 +603,21 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
               Expanded(
                 child: _MobileCapsuleItem(
                   icon: idx == 2
+                      ? Icons.hourglass_top_rounded
+                      : Icons.hourglass_empty_rounded,
+                  label: 'Temp',
+                  selected: idx == 2,
+                  activeColor: activeBlue,
+                  onTap: () => onSelect(AppSection.tempChats),
+                ),
+              ),
+              Expanded(
+                child: _MobileCapsuleItem(
+                  icon: idx == 3
                       ? Icons.person_add_rounded
                       : Icons.person_add_outlined,
                   label: 'Add',
-                  selected: idx == 2,
+                  selected: idx == 3,
                   activeColor: activeBlue,
                   onTap: () => onSelect(AppSection.qrLink),
                 ),
@@ -587,7 +627,7 @@ class _MobileLiquidCapsuleBar extends StatelessWidget {
                   username: viewModel.currentUsername,
                   label: 'Profile',
                   activeColor: activeBlue,
-                  selected: idx == 3,
+                  selected: idx == 4,
                   compact: true,
                   imageBytes: viewModel.currentAvatarBytes,
                   onTap: () => onSelect(AppSection.settings),
@@ -866,14 +906,16 @@ class _CapsuleAvatarItem extends StatelessWidget {
             UserAvatar(
               name: username,
               color: selected ? activeColor : AppPalette.slate,
-              radius: compact ? 13 : 16,
+              radius: compact ? 12 : 16,
               imageBytes: imageBytes,
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: compact ? 11 : 10.5,
+                fontSize: compact ? 10.5 : 10.5,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 color: fg,
               ),

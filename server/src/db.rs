@@ -71,6 +71,7 @@ pub async fn connect_and_migrate(database_url: &str) -> Result<SqlitePool, sqlx:
         r#"
         CREATE TABLE IF NOT EXISTS share_links (
             token TEXT PRIMARY KEY NOT NULL,
+            short_code TEXT NOT NULL DEFAULT '',
             chat_id TEXT NOT NULL,
             creator_id TEXT NOT NULL,
             mode TEXT NOT NULL,
@@ -86,6 +87,11 @@ pub async fn connect_and_migrate(database_url: &str) -> Result<SqlitePool, sqlx:
     )
     .execute(&pool)
     .await?;
+
+    // Best-effort migration for existing databases
+    let _ = sqlx::query("ALTER TABLE share_links ADD COLUMN short_code TEXT NOT NULL DEFAULT ''")
+        .execute(&pool)
+        .await;
 
     sqlx::query(
         r#"

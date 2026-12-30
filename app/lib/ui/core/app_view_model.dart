@@ -10,7 +10,7 @@ import 'package:tonychart/data/services/firebase_auth_service.dart';
 import 'package:tonychart/data/services/session_storage.dart';
 import 'package:tonychart/domain/models/models.dart';
 
-enum AppSection { chats, media, qrLink, vault, settings }
+enum AppSection { chats, media, tempChats, qrLink, vault, settings }
 
 /// Root ViewModel driving navigation, auth, theme, chats, and vault state.
 class AppViewModel extends ChangeNotifier {
@@ -158,6 +158,8 @@ class AppViewModel extends ChangeNotifier {
       _repository.getMediaItems(category);
   List<ShareLinkRecord> shareLinksFor(String chatId) =>
       _repository.getShareLinks(chatId);
+  List<ShareLinkRecord> get allActiveShareLinks =>
+      _repository.getAllActiveShareLinks();
 
   int get totalUnreadCount => _repository
       .getThreads(vaultState: _vaultState)
@@ -204,11 +206,17 @@ class AppViewModel extends ChangeNotifier {
             const {};
     final mediaItems =
         (data['media_items'] as List<Map<String, dynamic>>?) ?? const [];
-    if (threads.isNotEmpty || messages.isNotEmpty || mediaItems.isNotEmpty) {
+    final shareLinks =
+        (data['share_links'] as List<Map<String, dynamic>>?) ?? const [];
+    if (threads.isNotEmpty ||
+        messages.isNotEmpty ||
+        mediaItems.isNotEmpty ||
+        shareLinks.isNotEmpty) {
       _repository.hydrateState(
         threads: threads,
         messages: messages,
         mediaItems: mediaItems,
+        shareLinks: shareLinks,
       );
     }
 
@@ -303,6 +311,8 @@ class AppViewModel extends ChangeNotifier {
         ),
         mediaItems:
             (exported['media_items'] as List).cast<Map<String, dynamic>>(),
+        shareLinks:
+            (exported['share_links'] as List).cast<Map<String, dynamic>>(),
       ),
     );
   }
@@ -943,8 +953,150 @@ class AppViewModel extends ChangeNotifier {
       ttl: ttl,
       maxUses: maxUses,
     );
+    _persistChats();
     notifyListeners();
     return record;
+  }
+
+  /// Parses a pasted temp share code (`TMP-XXXX-XXXX`) or full share link
+  /// (`https://tonychart.app/s/<token>#key=<key>` or `/j/<token>`), resolves it
+  /// locally or from the Rust server, and opens the temporary chat thread.
+  Future<({ChatThread? thread, String? error})> joinTempChatByCodeOrLink(
+    String raw,
+  ) async {
+    final input = raw.trim();
+    if (input.isEmpty) {
+      return (thread: null, error: 'Paste a share code or link first.');
+    }
+
+    String lookup = input;
+    String? fragmentKey;
+
+    if (input.contains('://') || input.contains('tonychart.app/')) {
+      final normalized =
+          input.startsWith('http') ? input : 'https://$input';
+      final uri = Uri.tryParse(normalized);
+      if (uri != null && uri.pathSegments.isNotEmpty) {
+        lookup = uri.pathSegments.last;
+        final frag = uri.fragment;
+        if (frag.startsWith('key=')) {
+          fragmentKey = frag.substring(4);
+        }
+      }
+    }
+
+    // 1. Check local active shares (works offline & resolves snapshot keys created here)
+    final local = _repository.findShareByCodeOrToken(lookup);
+    if (local != null) {
+      if (local.isExpired) {
+        return (thread: null, error: 'This temp chat link/code has expired.');
+      }
+      final existing = _repository.getThreadById(local.chatId);
+      if (existing != null) {
+        _selectedChatId = existing.id;
+        _activeSection = AppSection.chats;
+        _persistSession();
+        notifyListeners();
+        return (thread: existing, error: null);
+      }
+    }
+
+    // 2. Fetch from Rust relay server by token OR short code
+    if (!_api.hasToken && !_serverOnline) {
+      final online = await checkServerHealth();
+      if (!online) {
+        return (
+          thread: null,
+          error: 'Code not found locally and server is offline.',
+        );
+      }
+    }
+
+    try {
+      final res = await _api.getShare(lookup);
+      final token = (res['token'] as String?) ?? lookup;
+      final shortCode = (res['short_code'] as String?) ?? '';
+      final modeStr = (res['mode'] as String?) ?? 'live_invite';
+      final roomChatId = (res['chat_id'] as String?) ?? 'temp_$token';
+      final ciphertext = res['ciphertext'] as String?;
+
+      if (modeStr == 'read_only_snapshot') {
+        final keyToUse = fragmentKey ?? local?.fragmentKey;
+        final thread = _repository.upsertIncomingThread(
+          id: 'snap_$token',
+          title: shortCode.isNotEmpty ? 'Temp · $shortCode' : 'Temp Snapshot',
+          handle: '@snapshot',
+          localUsername: _currentUsername,
+          isGroup: true,
+        );
+        if (ciphertext != null && ciphertext.isNotEmpty && keyToUse != null) {
+          try {
+            final opened = _e2ee.openSnapshot(ciphertext, keyToUse);
+            final decoded = jsonDecode(opened) as Map<String, dynamic>;
+            final msgs = (decoded['messages'] as List<dynamic>? ?? const [])
+                .whereType<Map<String, dynamic>>();
+            for (final m in msgs) {
+              _repository.addIncomingMessageIfNew(
+                message: ChatMessage(
+                  id: 'snap_${token}_${m.hashCode}',
+                  chatId: thread.id,
+                  senderName: (m['sender'] as String?) ?? 'Member',
+                  isOutgoing: false,
+                  text: (m['text'] as String?) ?? '',
+                  timestamp: DateTime.tryParse((m['at'] as String?) ?? '') ??
+                      DateTime.now(),
+                ),
+                incrementUnread: false,
+              );
+            }
+          } catch (_) {
+            // Link opened without valid #key fragment
+            _repository.addIncomingMessageIfNew(
+              message: ChatMessage(
+                id: 'snap_locked_$token',
+                chatId: thread.id,
+                senderName: 'System',
+                isOutgoing: false,
+                text: 'Encrypted snapshot found — paste the full link including #key= to decrypt.',
+                timestamp: DateTime.now(),
+              ),
+              incrementUnread: false,
+            );
+          }
+        }
+        _selectedChatId = thread.id;
+        _activeSection = AppSection.chats;
+        _persistChats();
+        _persistSession();
+        notifyListeners();
+        return (thread: thread, error: null);
+      }
+
+      // Live Temp Invite: join the shared room & sync messages instantly!
+      final thread = _repository.upsertIncomingThread(
+        id: roomChatId,
+        title: shortCode.isNotEmpty ? 'Temp · $shortCode' : 'Temp Chat',
+        handle: '@temp_${token.substring(0, token.length.clamp(0, 6))}',
+        localUsername: _currentUsername,
+        isGroup: true,
+      );
+      _selectedChatId = thread.id;
+      _activeSection = AppSection.chats;
+      _persistChats();
+      _persistSession();
+      if (_api.hasToken) {
+        unawaited(syncChatMessages(thread.id));
+      }
+      notifyListeners();
+      return (thread: thread, error: null);
+    } catch (e) {
+      return (
+        thread: null,
+        error: e is ApiException
+            ? e.message
+            : 'Invalid, expired, or unreachable temp chat code.',
+      );
+    }
   }
 
   /// Publishes a live invite or client-encrypted `#key=` snapshot to the Rust
@@ -984,14 +1136,17 @@ class AppViewModel extends ChangeNotifier {
         ciphertext: ciphertext,
       );
       final token = res['token'] as String?;
+      final shortCode = res['short_code'] as String?;
       final record = _repository.createShareLink(
         chatId: chatId,
         mode: mode,
         ttl: ttl,
         maxUses: maxUses,
         serverToken: token,
+        shortCode: shortCode,
         fragmentKey: fragmentKey,
       );
+      _persistChats();
       notifyListeners();
       return record;
     } catch (_) {
@@ -1031,6 +1186,7 @@ class AppViewModel extends ChangeNotifier {
 
   Future<void> revokeShareLink(String shareId) async {
     _repository.revokeShareLink(shareId);
+    _persistChats();
     notifyListeners();
     if (_api.hasToken) {
       try {

@@ -21,6 +21,7 @@ class SessionStorage {
   static const _kThreads = 'tc_threads';
   static const _kMessages = 'tc_messages';
   static const _kMediaItems = 'tc_media_items';
+  static const _kShareLinks = 'tc_share_links';
   static const _kSelectedChatId = 'tc_selected_chat_id';
 
   Future<Map<String, dynamic>> loadAll() async {
@@ -42,6 +43,7 @@ class SessionStorage {
       'threads': _decodeList(prefs.getString(_kThreads)),
       'messages': _decodeMap(prefs.getString(_kMessages)),
       'media_items': _decodeList(prefs.getString(_kMediaItems)),
+      'share_links': _decodeList(prefs.getString(_kShareLinks)),
       'selected_chat_id': prefs.getString(_kSelectedChatId),
     };
   }
@@ -103,11 +105,13 @@ class SessionStorage {
     required List<Map<String, dynamic>> threads,
     required Map<String, List<Map<String, dynamic>>> messages,
     required List<Map<String, dynamic>> mediaItems,
+    List<Map<String, dynamic>> shareLinks = const [],
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kThreads, jsonEncode(threads));
     await prefs.setString(_kMessages, jsonEncode(messages));
     await prefs.setString(_kMediaItems, jsonEncode(mediaItems));
+    await prefs.setString(_kShareLinks, jsonEncode(shareLinks));
   }
 
   Future<void> saveApiBaseUrl(String url) async {

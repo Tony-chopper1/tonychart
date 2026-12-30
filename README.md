@@ -81,6 +81,25 @@ Unlike conventional messengers, TonyChart **never requires a phone number**. Eve
   </tr>
 </table>
 
+## Mobile — Sharing, Hidden Actions, and Steganography
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/mobile_time_share.jpg" width="230" alt="Mobile Time-Based Share Dialog" /><br />
+      <sub><b>Time-Based Share Dialog</b><br />Expiring invites, short codes, max uses, and Revoke</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/mobile_compose_actions.jpg" width="230" alt="Mobile Compose Hidden Actions Menu" /><br />
+      <sub><b>Compose Actions Menu</b><br />Photo upload, silent send, schedule, stego, and share</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/mobile_stego_bubble.jpg" width="230" alt="Mobile Encrypted Steganography Bubble" /><br />
+      <sub><b>Hidden Image Payload</b><br />Tap-to-decode encrypted LSB steganography bubble</sub>
+    </td>
+  </tr>
+</table>
+
 ## Desktop — Dark Mode, Light Mode, Sharing, and Blurred QR
 
 <table>
